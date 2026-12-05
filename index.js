@@ -14,17 +14,20 @@
  * instead of a command, so opening the dashboard does not add command rows to
  * the conversation log.
  *
- * Read-only with one exception: the presentation (D113). The dashboard owns the
- * deliberation document the agent publishes and the browser draws, and it writes
- * only that document — never the model graph and never the findings ledger.
+ * Read-only with one exception: the presentation (D113/D114). The presentation
+ * is not a file this plugin writes — it is the response's own tool call, folded
+ * out of the session log. The dashboard never writes the model graph or the
+ * findings ledger.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { createDirectoryResolver, findProjectRoot } from '@kioju/dsh-cognitive-core'
+import { findProjectRoot } from '@kioju/dsh-cognitive-core'
 import {
   PRESENTATION_INSTRUCTION,
-  readPresentation,
+  emptyPresentationState,
+  foldPresentation,
+  presentationView,
   registerPresentationTool,
 } from './presentation.js'
 
@@ -511,20 +514,28 @@ function graphTaskView(node, serves) {
   }
 }
 
-function snapshot(root, modelOf) {
+function snapshot(root, modelOf, presentationState) {
   const generatedAt = new Date().toISOString()
+  // The presentation is this session's own latest response artifact (D114).
+  // It is folded from the session log, so there is no file to read and no
+  // "could not read" state: a malformed call is simply not admitted.
+  const presentationValue = presentationView(presentationState?.latest)
+  const presentation = {
+    state: presentationValue === null ? 'missing' : 'ready',
+    value: presentationValue,
+  }
   if (root === undefined) {
     return {
       generatedAt,
       workspace: null,
-      readState: { findings: 'missing', graph: 'unavailable', tree: 'none', presentation: 'missing' },
+      readState: { findings: 'missing', graph: 'unavailable', tree: 'none', presentation: presentation.state },
       objective: { root: null, nodes: [], currentPath: [] },
       currentTask: null,
       remaining: [],
       unlinkedTasks: 0,
       findings: { total: 0, byStatus: {}, byPriority: {}, open: [], stale: 0, decisions: 0 },
       recall: { state: 'missing' },
-      presentation: { state: 'missing', value: null },
+      presentation,
     }
   }
 
@@ -550,9 +561,6 @@ function snapshot(root, modelOf) {
   // The block a session starts from, read in the same pass as the tree (D108).
   // The model's read is cached, so this costs no second read of the log.
   const recall = recallOf(modelOf, root)
-  // The presentation is the dashboard's own document (D113). It is read on the
-  // same pass as the ledgers so the card and the suggestions are one snapshot.
-  const presentation = readPresentation(root)
   const currentPath = nodes.filter((node) => node.current).map((node) => node.subject)
   const rootNode = nodes.find((node) => node.kind === 'objective' && node.depth === 0) ?? null
 
@@ -603,13 +611,8 @@ export async function apply(ctx) {
   // The model plugin may be composed after this one (or not at all), so the
   // service is looked up per read, not captured at apply time.
   const modelOf = () => (typeof ctx.get === 'function' ? ctx.get('cognitiveGraph') : undefined)
-  // The presentation is the one document this plugin writes. The tool is its
-  // only writer, and it resolves the workspace the same way the other cognitive
-  // plugins do (D46): the effective working directory, then the project root.
-  const directoryOf = createDirectoryResolver(() =>
-    typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined,
-  )
-  registerPresentationTool(ctx, directoryOf)
+  // The presentation tool writes nothing: its call is the record (D114).
+  registerPresentationTool(ctx)
   ctx.systemPrompt.section({
     name: 'cognitive-dashboard:presentation',
     order: 902,
@@ -617,22 +620,31 @@ export async function apply(ctx) {
   })
   const definition = {
     key: 'dashboard',
-    stateVersion: 5,
+    stateVersion: 6,
     stateSchema: passthrough,
-    init: (header) => ({
+    init: (header, inheritedEventCount) => ({
       root:
         typeof header?.cwd === 'string' && header.cwd !== ''
           ? findProjectRoot(header.cwd)
           : undefined,
       version: 0,
+      // The presentation is folded from this session's own log (D114). The
+      // inherited cut keeps a fork from presenting its parent's response.
+      presentation: emptyPresentationState(
+        typeof inheritedEventCount === 'number' ? inheritedEventCount : 0,
+      ),
     }),
-    // The ledgers change on tool results and turn boundaries. Re-read the files
-    // on the next relevant event instead of polling.
-    apply: (state, event) =>
-      RELEVANT_EVENTS.has(event?.type) ? { ...state, version: state.version + 1 } : state,
+    // The ledgers change on tool results and turn boundaries, and the
+    // presentation fold sees every event (a tool call is not a tool result).
+    apply: (state, event) => {
+      const folded = foldPresentation(state.presentation, event)
+      const version = RELEVANT_EVENTS.has(event?.type) ? state.version + 1 : state.version
+      if (folded === state.presentation && version === state.version) return state
+      return { ...state, presentation: folded, version }
+    },
     wire: {
       viewSchema: passthrough,
-      view: (state) => snapshot(state.root, modelOf),
+      view: (state) => snapshot(state.root, modelOf, state.presentation),
     },
   }
   await ctx.sessionProjections.register(definition)

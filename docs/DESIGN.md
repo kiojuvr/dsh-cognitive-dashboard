@@ -16,7 +16,7 @@ is read-only: it does not judge the work or block progress.
 
 | Order | Section | Purpose |
 |---|---|---|
-| 1 | Presentation and directions | Shows the issue the agent wants judged, and lets the human pick a direction or write a question. |
+| 1 | Latest presentation and directions | Shows the issue the latest response asks the human to judge, and lets the human pick a direction or write a question. |
 | 2 | Objective tree | Shows how components support objectives and which branch contains the current work. |
 | 3 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
 | 4 | Open findings | Lists findings by priority and shows their kind, age, and staleness. |
@@ -32,16 +32,21 @@ keeps content clear of the floating composer.
 
 ## The presentation
 
-The presentation is the agent's answer to "what should the human judge here?".
-It is free text with optional sections — problem, proposal, assumptions,
-consequences, uncertainties, evidence, notes — rather than a fixed report
-template, because a rigid template would shape the question instead of
+A presentation belongs to the response that published it. The call's arguments
+are the record: the chat renders each response's call as a card in the flow,
+and the tab folds the latest admitted call for the session. That is why there is
+no side file and no second history — the session log already holds every
+response, and the tab's copy is a projection of it.
+
+The presentation is free text with optional sections — problem, proposal,
+assumptions, consequences, uncertainties, evidence, notes — rather than a fixed
+report template, because a rigid template would shape the question instead of
 describing it. Two to five directions follow. They are checkboxes, not prose:
 the reader can select several, add a question in their own words, and send the
-result to the main chat as their own message. That message is the only thing
-the view sends; it is composed from the title, revision, and the selected
-direction texts verbatim, so nothing is paraphrased between the choice and the
-agent.
+result to the main chat as their own message. The same picker appears in the
+chat card and in the tab, so the two surfaces cannot drift apart. The message is
+composed from the title and the selected direction texts verbatim, so nothing is
+paraphrased between the choice and the agent.
 
 The directions are meant to differ in evaluation scope, evaluation criterion,
 or problem formulation. The interface cannot verify that difference, so it
@@ -77,19 +82,18 @@ its `cognitiveGraph` service and reads the workspace findings ledger directly.
 The web client renders the host's `dashboard` projection. The model plugin
 owns event-log projection and recall assembly.
 
-The presentation is the dashboard's own document at
-`.dsh/cognitive-dashboard/presentation.json`. The agent writes it through
-`presentation_publish`; the host reads it in the same pass as the other two
-sources. It is deliberately not a graph node (the graph is durable knowledge
-with supersession semantics, not the current state of one deliberation) and not
-a findings row (a finding is deferred work, not a question for the human).
+The presentation is not read from a file. It is folded from the session's own
+`tool/call` and `tool/result` events for `presentation_publish`: a call puts a
+validated candidate in a pending map, its successful result admits it as the
+latest, and a turn that ends without a result drops it. Inherited events of a
+fork create no presentation. The fold is the same shape the action-cards
+projection uses.
 
 The view distinguishes unrecorded data, unreadable data, and an unavailable
 model plugin. An unrecorded task list does not imply that no work remains.
 If some Git history cannot be read, the dashboard reports the available count
-as a lower bound and identifies the affected implementation paths. A missing
-presentation is "not recorded", not an error; a file that exists but cannot be
-parsed is "could not read".
+as a lower bound and identifies the affected implementation paths. A session
+that never published a presentation shows "not recorded", not an error.
 
 The recall block wraps long lines without changing the text. It does not
 include the bird's-eye check (`BIRDSEYE`) that can be added to a session's prompt

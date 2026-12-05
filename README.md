@@ -2,7 +2,9 @@
 
 > 日本語: [README.ja.md](README.ja.md)
 
-A **Cognition** tab for the DSH Web GUI: the presentation you are being asked to judge, the objective, the current task, the other open work, the findings, and the recall block a session starts from — in one place, so you can decide whether to continue, change course, or stop.
+A **Cognition** tab for the DSH Web GUI: the presentation of each response, the objective, the current task, the other open work, the findings, and the recall block a session starts from — in one place, so you can decide whether to continue, change course, or stop.
+
+Each response that has something worth understanding publishes a presentation, and it appears as a card in the chat: what the response asks you to judge, what it assumes, what follows, and a few directions that differ in scope, criterion, or framing. The **Cognition** tab shows the latest one for the session.
 
 ## Why this exists
 
@@ -12,8 +14,8 @@ This tab is the human half of `dsh-cognitive-*`; the agent's half is the recall 
 
 ## What you get
 
-- Open one tab and see the presentation, the objective, the current task, and the other open work.
-- The presentation states the problem, proposal, assumptions, consequences, uncertainties, and evidence, and carries a few directions that differ in scope, criterion, or framing. Select one or more (or write your own question) and send them to the main chat.
+- Open one tab and see the latest presentation, the objective, the current task, and the other open work.
+- The presentation states the problem, proposal, assumptions, consequences, uncertainties, and evidence, and carries a few directions that differ in scope, criterion, or framing. Select one or more (or write your own question) and send them to the main chat — from the card in the chat or from the tab.
 - The objective tree shows how the work decomposes, where the current path runs, how much was invested, and how much is accepted.
 - Open findings sit in the same view, in priority order.
 - The recall block shows the exact text the model receives: the agent's memory is not a black box.
@@ -33,8 +35,9 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 ## What appears after install
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
-- Five sections, top to bottom: the presentation, the objective tree, the current task and the other open work, open findings, the recall block.
-- The presentation is the only thing the tab can change, and only by sending your message: it adds no command rows to the conversation, and the agent writes the presentation through one tool.
+- Five sections, top to bottom: the latest presentation, the objective tree, the current task and the other open work, open findings, the recall block.
+- A **presentation card** in the chat for each response that published one. The card carries the same directions and send action as the tab.
+- The dashboard writes nothing: the presentation is the response's own tool call, folded from the session log. It adds no command rows to the conversation.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
 
@@ -89,11 +92,11 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### The presentation and its directions
 
-The agent publishes a presentation with `presentation_publish` when a decision, an assumption, or the framing of the problem deserves your judgment. It is not a status report: it states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw.
+When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent publishes a presentation with `presentation_publish`. It belongs to that response: the call's arguments are the record, and the chat shows it as a card in the flow.
 
-Under it are two to five **directions to explore**. They are meant to differ — in evaluation scope, evaluation criterion, or problem formulation — rather than to be more options inside the same line of thought. Tick one or more, and add a question of your own if the directions miss what you want to ask. **Send to chat** delivers your message to the main chat as your own turn, so the agent answers in the discussion where the rest of the work happens.
+The presentation states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send to chat** delivers your message to the main chat as your own turn.
 
-The presentation is replaced when the understanding changes; the chat keeps the discussion that produced it. A `settled` presentation stays visible but is no longer asking for a decision.
+The **Cognition** tab shows the latest presentation of the session, with the same picker, so you can also deliberate there. The per-response cards stay in the chat; the tab is a single current view, not a history. Nothing is stored in a side file: the session log already holds each call, and the tab's copy is a projection of it.
 
 ### The objective tree
 
@@ -134,9 +137,9 @@ Read it to check what the agent was told, not to grade it.
 
 ## Design stance
 
-The layout follows the Digital Agency dashboard design guide: the presentation comes first because it is the one thing waiting on you, then the objective tree as the whole picture, then the current task and the other open work as context, then the open findings, then the recall block as the material behind them. There is no page verdict, no score, and no threshold. Absence is shown as `not recorded` or `could not read`, never as success. Status is carried by a glyph and a word as well as a colour.
+The layout follows the Digital Agency dashboard design guide: the latest presentation comes first because it is the one thing waiting on you, then the objective tree as the whole picture, then the current task and the other open work as context, then the open findings, then the recall block as the material behind them. There is no page verdict, no score, and no threshold. Absence is shown as `not recorded` or `could not read`, never as success. Status is carried by a glyph and a word as well as a colour.
 
-The tab reads the model graph, the findings ledger, and its own presentation document. It writes only that one document, and only through the `presentation_publish` tool; it never writes the graph or the findings ledger.
+The tab reads the model graph, the findings ledger, and the session's own presentation call. It writes nothing — the presentation is the response's tool call, not a document the dashboard owns.
 
 The layout and accessibility choices are in [docs/DESIGN.md](docs/DESIGN.md); behaviour and limitations in [docs/DETAIL.md](docs/DETAIL.md).
 
@@ -155,7 +158,7 @@ Each plugin is independent. Install model + dashboard for the full view; add fin
 
 ## Development
 
-`npm install` also installs the test dependencies (react, react-dom, jsdom). `npm test` drives the host projection against a graph snapshot and the presentation tool, and renders the client in jsdom: the radial tree, the node panel, keyboard navigation, search/zoom/collapse, the empty states, the recall block, the presentation with its selectable directions, and the missing-model state.
+`npm install` also installs the test dependencies (react, react-dom, jsdom). `npm test` drives the host projection against a graph snapshot and a synthetic session log, and renders the client in jsdom: the radial tree, the node panel, keyboard navigation, search/zoom/collapse, the empty states, the recall block, the latest presentation with its selectable directions, the per-response chat card, and the missing-model state.
 
 ## License
 

@@ -1,38 +1,25 @@
 /**
- * Cognitive presentation: the dashboard's own document (D113).
+ * Cognitive presentation: the human-facing summary of one response (D114).
  *
- * A presentation is the agent's answer to "what should the human judge here?" —
- * the current problem, the proposal, the assumptions behind it, the expected
- * consequences, the open uncertainties, the evidence, and a small set of
- * directions that lead *out* of the current line of thought. The human reads it
- * in the Cognition tab, selects a direction (or writes a question), and the
- * selection is sent to the main chat as an ordinary user turn.
+ * A presentation belongs to the response that published it, not to the
+ * workspace. The tool call's arguments are the record, the session log is the
+ * store, and the dashboard projection folds the latest admitted presentation
+ * for this session's tab. The chat renders each response's own call as a card,
+ * so there is one source and no copy: no side file, no presentationMeta, no
+ * second history.
  *
- * Why this file is owned by the dashboard, not by the model or the findings
- * ledger:
+ * That follows the human's direction on 2026-12-05: the presentation exists to
+ * make a response understandable and to invite the human's metacognition. A
+ * workspace document replaced on every publish could not say which response a
+ * presentation belonged to, and would have outlived the discussion it described.
  *
- *   - The graph is long-term knowledge with supersession and valid-time
- *     semantics. A presentation is the *current* understanding of one
- *     deliberation; it is replaced as the discussion changes it. Storing it as
- *     a graph node would either pollute the knowledge store with transient
- *     state or force the graph to grow a second temporal model.
- *   - The findings ledger is a deferral queue. A presentation is not a problem
- *     parked for later; it is material the human is being asked to judge now.
- *   - The dashboard already owns the presentation surface. This is the one
- *     document it writes, and it writes it through one tool. It still never
- *     writes the model graph or the findings ledger.
- *
- * One file, one owner, no duplication: the presentation references evidence by
- * kind/ref (as a finding does) instead of copying graph nodes or ledger rows.
- * Deleting `<projectRoot>/.dsh/cognitive-dashboard` is the reset story, exactly
- * as it is for the other areas under `.dsh`.
+ * The fold is the same shape `dsh-action-cards` uses: a `tool/call` puts a
+ * validated candidate in `pending`, its `tool/result` admits it unless the call
+ * failed, and `turn/start` drops a call that never got a result. Inherited
+ * (forked) events create no presentation.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
-import { JsonStore, findProjectRoot } from '@kioju/dsh-cognitive-core'
 
-export const PRESENTATION_FILE = '.dsh/cognitive-dashboard/presentation.json'
-export const SCHEMA_VERSION = 1
+export const PRESENTATION_TOOL = 'presentation_publish'
 
 /**
  * The illustrative cognitive operations. This is an open vocabulary, not a
@@ -88,8 +75,8 @@ function cleanEvidence(value) {
  * Stored suggestions, normalized for the wire.
  *
  * The id is positional (`s1`…`s5`) because the browser keys selection by it and
- * a republished presentation replaces the whole set: a stale id simply resolves
- * to no text, so it cannot send an outdated direction.
+ * a response carries one set: a stale id simply resolves to no text, so it
+ * cannot send an outdated direction.
  */
 function cleanSuggestions(value) {
   if (!Array.isArray(value)) return []
@@ -116,96 +103,9 @@ function cleanSuggestions(value) {
 }
 
 /**
- * The document the store keeps. `presentation` is null until the first publish;
- * `revision` counts publishes, so the reader can tell an update from the first
- * version without a history store.
- */
-function isDocument(value) {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    (value.presentation === null ||
-      value.presentation === undefined ||
-      (typeof value.presentation === 'object' && !Array.isArray(value.presentation)))
-  )
-}
-
-const emptyDocument = (workspace) => ({
-  schemaVersion: SCHEMA_VERSION,
-  workspace,
-  revision: 0,
-  presentation: null,
-})
-
-const stores = new Map()
-
-function storeFor(root) {
-  let store = stores.get(root)
-  if (store === undefined) {
-    store = new JsonStore({
-      file: path.join(root, PRESENTATION_FILE),
-      schemaVersion: SCHEMA_VERSION,
-      workspace: root,
-      empty: emptyDocument,
-      validate: isDocument,
-    })
-    stores.set(root, store)
-  }
-  return store
-}
-
-/** The presentation as the browser draws it, or null when none is recorded. */
-export function presentationView(document) {
-  const stored = document !== null && typeof document === 'object' ? document.presentation : undefined
-  if (stored === null || stored === undefined || typeof stored !== 'object') return null
-  const title = clean(stored.title, 200)
-  const problem = clean(stored.problem, 4000)
-  if (title === undefined || problem === undefined) return null
-  const proposal = clean(stored.proposal, 4000)
-  const notes = clean(stored.notes, 4000)
-  return {
-    revision: Number.isInteger(stored.revision) && stored.revision > 0 ? stored.revision : 1,
-    updatedAt: typeof stored.updatedAt === 'string' ? stored.updatedAt : '',
-    status: STATUSES.includes(stored.status) ? stored.status : 'open',
-    title,
-    problem,
-    ...(proposal === undefined ? {} : { proposal }),
-    assumptions: cleanList(stored.assumptions, MAX_LIST_ITEMS, 400),
-    consequences: cleanList(stored.consequences, MAX_LIST_ITEMS, 400),
-    uncertainties: cleanList(stored.uncertainties, MAX_LIST_ITEMS, 400),
-    evidence: cleanEvidence(stored.evidence),
-    suggestions: cleanSuggestions(stored.suggestions),
-    ...(notes === undefined ? {} : { notes }),
-  }
-}
-
-/**
- * Read the document for the projection.
- *
- * A missing file and an unreadable one stay apart (F4): the view says "not
- * recorded" for one and "could not read" for the other, and neither is a
- * success. The read is synchronous and the document is small; the projection
- * already reads the findings ledger the same way.
- */
-export function readPresentation(root) {
-  const file = path.join(root, PRESENTATION_FILE)
-  if (!existsSync(file)) return { state: 'missing', value: null }
-  try {
-    const document = JSON.parse(readFileSync(file, 'utf8'))
-    if (!isDocument(document)) return { state: 'error', value: null }
-    const value = presentationView(document)
-    if (value === null) return { state: 'missing', value: null }
-    return { state: 'ready', value }
-  } catch {
-    return { state: 'error', value: null }
-  }
-}
-
-/**
  * Validate one publish request.
  *
- * The only hard rules are the ones that keep the document usable: a title, the
+ * The only hard rules are the ones that keep the record usable: a title, the
  * problem being judged, and two to five distinct directions. Everything else is
  * optional, because a rigid report template is the opposite of the point. The
  * warnings are advisory — they are returned to the model, never used to reject
@@ -284,28 +184,91 @@ export function parsePresentationInput(raw) {
   }
 }
 
+/** The empty fold state for one session. */
+export function emptyPresentationState(inheritedEventCount = 0) {
+  return { inheritedEventCount, latest: null, count: 0, pending: {} }
+}
+
 /**
- * Replace the workspace presentation with one revision.
+ * Fold one committed session event.
  *
- * The store serializes read-modify-write and replaces the file atomically. The
- * presentation is replaced as a whole on purpose: it is the current
- * understanding, not a stream of edits, and the chat keeps the discussion that
- * produced it.
+ * Returns the same state reference when nothing changed, so the projection's
+ * wire cache can skip an unchanged view. The function is synchronous and
+ * deterministic: the same log always yields the same latest presentation.
  */
-export async function publishPresentation(root, input, site = {}) {
-  const store = storeFor(root)
-  const updatedAt = new Date().toISOString()
-  return store.mutate((document) => {
-    const revision = (Number.isInteger(document.revision) ? document.revision : 0) + 1
-    const presentation = {
-      revision,
-      updatedAt,
-      ...input,
-      ...(typeof site.sessionId === 'string' && site.sessionId !== '' ? { sessionId: site.sessionId } : {}),
-      ...(typeof site.cwd === 'string' && site.cwd !== '' ? { cwd: site.cwd } : {}),
+export function foldPresentation(state, event) {
+  if (state === null || typeof state !== 'object') return emptyPresentationState()
+  if (event === null || typeof event !== 'object') return state
+  if (typeof event.seq === 'number' && event.seq < state.inheritedEventCount) return state
+
+  if (event.type === 'tool/call') {
+    const data = event.data
+    if (data === null || typeof data !== 'object' || data.name !== PRESENTATION_TOOL) return state
+    let raw
+    try {
+      raw = JSON.parse(data.arguments)
+    } catch {
+      return state
     }
-    return { doc: { ...document, revision, presentation }, result: presentation }
-  })
+    const parsed = parsePresentationInput(raw)
+    if (!parsed.ok) return state
+    return {
+      ...state,
+      pending: {
+        ...state.pending,
+        [data.callId]: { turn: typeof data.turn === 'number' ? data.turn : 0, input: parsed.input },
+      },
+    }
+  }
+
+  if (event.type === 'tool/result') {
+    const message = event.data?.message
+    if (message === null || typeof message !== 'object') return state
+    const callId = message.toolCallId
+    if (typeof callId !== 'string' || !Object.hasOwn(state.pending, callId)) return state
+    const pending = { ...state.pending }
+    const call = pending[callId]
+    delete pending[callId]
+    if (message.isError === true) return { ...state, pending }
+    const revision = state.count + 1
+    return {
+      ...state,
+      pending,
+      count: revision,
+      latest: { revision, turn: call.turn, ...call.input },
+    }
+  }
+
+  if (event.type === 'turn/start') {
+    // A call whose turn ended without a result never became a presentation.
+    return Object.keys(state.pending).length === 0 ? state : { ...state, pending: {} }
+  }
+
+  return state
+}
+
+/** The presentation as the browser draws it, or null when none is recorded. */
+export function presentationView(latest) {
+  if (latest === null || latest === undefined || typeof latest !== 'object') return null
+  const title = clean(latest.title, 200)
+  const problem = clean(latest.problem, 4000)
+  if (title === undefined || problem === undefined) return null
+  const proposal = clean(latest.proposal, 4000)
+  const notes = clean(latest.notes, 4000)
+  return {
+    revision: Number.isInteger(latest.revision) && latest.revision > 0 ? latest.revision : 1,
+    turn: Number.isInteger(latest.turn) && latest.turn >= 0 ? latest.turn : 0,
+    status: STATUSES.includes(latest.status) ? latest.status : 'open',
+    title,
+    problem,
+    ...(proposal === undefined ? {} : { proposal }),
+    assumptions: cleanList(latest.assumptions, MAX_LIST_ITEMS, 400),
+    consequences: cleanList(latest.consequences, MAX_LIST_ITEMS, 400),
+    uncertainties: cleanList(latest.uncertainties, MAX_LIST_ITEMS, 400),
+    evidence: cleanEvidence(latest.evidence),
+    suggestions: cleanSuggestions(latest.suggestions),
+    ...(notes === undefined ? {} : { notes }),
+  }
 }
 
 const SUGGESTION_SCHEMA = {
@@ -357,52 +320,43 @@ const OUTPUT_SCHEMA = {
   type: 'object',
   properties: {
     ok: { type: 'boolean' },
-    revision: { type: 'number' },
     title: { type: 'string' },
     status: { type: 'string' },
-    updatedAt: { type: 'string' },
     suggestions: { type: 'array', items: { type: 'object' } },
     warnings: { type: 'array', items: { type: 'string' } },
   },
   required: ['ok'],
 }
 
-function sessionIdOf(exec) {
-  const agent = exec?.agent
-  const direct = agent?.sessionId
-  if (typeof direct === 'string' && direct !== '') return direct
-  const mirrored = agent?.session?.header?.id
-  return typeof mirrored === 'string' && mirrored !== '' ? mirrored : undefined
-}
-
 /**
  * Register `presentation_publish`.
  *
- * The tool returns the stored revision, not a copy of the document: the browser
- * reads the same file through the projection, so there is one source of truth.
- * The warnings are part of the result because they are the only feedback that
- * can make the model reconsider its directions before the human sees them.
+ * The tool does not write anything: the call's arguments are the record and the
+ * projection admits it when the result succeeds. Execute only validates, so a
+ * malformed presentation never reaches the tab or the chat card.
  */
-export function registerPresentationTool(ctx, directoryOf) {
+export function registerPresentationTool(ctx) {
   return ctx.tools.register({
-    name: 'presentation_publish',
+    name: PRESENTATION_TOOL,
     description:
-      'Publish or update the deliberation presentation in the Cognition dashboard. Use it when a ' +
-      'decision, an assumption, or the framing of the problem deserves the human\'s judgment — not ' +
-      'for routine progress reports. The presentation states the problem, the proposal, the ' +
-      'assumptions, the expected consequences, the open uncertainties and the evidence, and carries ' +
-      'two to five directions that differ in scope, criterion, or problem formulation. The human ' +
-      'selects directions (or writes a question) and replies in the main chat; publish again when ' +
-      'the discussion changes the understanding.',
+      'Publish the presentation for this response: a short, human-facing summary of what the ' +
+      'response asks the human to understand or judge. Use it when the response contains a ' +
+      'decision, an assumption, a change of framing, or a consequence worth the human\'s ' +
+      'attention — not for routine progress reports. The presentation states the problem, the ' +
+      'proposal, the assumptions, the expected consequences, the open uncertainties and the ' +
+      'evidence, and carries two to five directions that differ in scope, criterion, or problem ' +
+      'formulation. It belongs to this response: the chat shows it as a card, and the Cognition ' +
+      'tab shows the latest one. The human selects directions (or writes a question) and replies ' +
+      'in the main chat.',
     parameters: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'Short name for the issue, shown as the card title.' },
+        title: { type: 'string', description: 'Short name for this presentation, shown as the card title.' },
         problem: {
           type: 'string',
           description:
-            'What the human is being asked to judge, in plain language. State the current problem ' +
-            'or question, not a summary of work already done.',
+            'What the human is being asked to understand or judge, in plain language. State the ' +
+            'question or tension, not a summary of work already done.',
         },
         proposal: { type: 'string', description: 'The direction you propose, and why.' },
         assumptions: {
@@ -441,32 +395,20 @@ export function registerPresentationTool(ctx, directoryOf) {
         const kinds = result.suggestions.map((suggestion) => suggestion.kind ?? 'other').join(', ')
         const warnings = result.warnings.length > 0 ? ` Warning: ${result.warnings.join(' ')}` : ''
         return text(
-          `published "${result.title}" (revision ${result.revision}, ${result.suggestions.length} ` +
-            `directions: ${kinds}). The Cognition tab shows it; the human can select directions or ` +
-            `write a question and reply in the chat.${warnings}`,
+          `published "${result.title}" for this response (${result.suggestions.length} directions: ` +
+            `${kinds}). The chat shows the card; the Cognition tab shows the latest one, and the ` +
+            `human can select directions or write a question there or in the chat.${warnings}`,
         )
       },
     },
-    async execute(rawArgs, exec) {
+    async execute(rawArgs) {
       const parsed = parsePresentationInput(rawArgs)
       if (!parsed.ok) throw new Error(parsed.error)
-      const cwd = directoryOf(exec?.agent)
-      if (typeof cwd !== 'string' || cwd === '') {
-        throw new Error('no working directory is bound to this session')
-      }
-      const root = findProjectRoot(cwd)
-      const sessionId = sessionIdOf(exec)
-      const presentation = await publishPresentation(root, parsed.input, {
-        ...(sessionId === undefined ? {} : { sessionId }),
-        cwd,
-      })
       return {
         ok: true,
-        revision: presentation.revision,
-        title: presentation.title,
-        status: presentation.status,
-        updatedAt: presentation.updatedAt,
-        suggestions: presentation.suggestions,
+        title: parsed.input.title,
+        status: parsed.input.status,
+        suggestions: parsed.input.suggestions,
         warnings: parsed.warnings,
       }
     },
@@ -479,8 +421,9 @@ export function registerPresentationTool(ctx, directoryOf) {
  * does not prescribe a template or a schedule.
  */
 export const PRESENTATION_INSTRUCTION = [
-  'When a decision, an assumption, or the framing of the problem deserves the human\'s judgment, publish it with presentation_publish.',
-  'A presentation states the problem, proposal, assumptions, consequences, uncertainties and evidence, and carries two to five directions that differ in scope, criterion, or problem formulation.',
+  'When a response contains something the human should understand or judge — a decision, an assumption, a change of framing, a non-obvious consequence — publish it with presentation_publish.',
+  'A presentation belongs to that response: the chat shows it as a card, and the Cognition tab shows the latest one.',
+  'State the problem, proposal, assumptions, consequences, uncertainties and evidence, and carry two to five directions that differ in scope, criterion, or problem formulation.',
   'Do not use it for routine progress reports, and do not treat it as an approval gate: the human may ignore it, answer in the chat, or redirect the work.',
-  'Publish again when the discussion changes the understanding, so the dashboard keeps showing the current one.',
+  'Publish again in a later response when the understanding changes; do not republish the same thing to refresh the tab.',
 ].join(' ')

@@ -6,10 +6,9 @@
 # a short instruction; the Web client contributes one conversation view tab
 # (Cognition).
 #
-# The dashboard reads the model graph, the findings ledger, and its own
-# presentation document. It writes only the presentation, and only through the
-# tool. Data lives beside the workspace, not in the DSH home:
-#   <projectRoot>/.dsh/cognitive-dashboard/presentation.json
+# The dashboard reads the model graph, the findings ledger, and the session's
+# own presentation call. It writes nothing: the presentation is the response's
+# tool call, folded from the session log. Nothing is stored in the DSH home.
 
 - insert:
     - id: cognitive-dashboard

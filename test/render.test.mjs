@@ -96,8 +96,9 @@ const ctx = {
       fn()
     },
     register(meta, component) {
-      captured.slotMeta = meta
-      captured.slots[meta.id] = component
+      if (meta.name === 'conversation.view') captured.slotMeta = meta
+      if (typeof meta.id === 'string') captured.slots[meta.id] = component
+      if (typeof meta.key === 'string') captured.slots[`${meta.name}:${meta.key}`] = component
     },
   },
 }
@@ -419,6 +420,61 @@ check(
 )
 check('send reports success', text().includes('チャットへ送りました'))
 check('the selection is cleared after sending', directionInputs[0].checked === false)
+
+// D114: each response's presentation is a card in the chat, drawn from the
+// call's own arguments. It carries the same picker, without a revision it
+// cannot know.
+const PresentationCard = captured.slots['tool.call.toolview:presentation_publish']
+check('the presentation tool registers a chat card', typeof PresentationCard === 'function')
+const cardContainer = document.createElement('div')
+document.body.append(cardContainer)
+const cardRoot = createRoot(cardContainer)
+const cardArgs = {
+  title: PRESENTATION.title,
+  problem: PRESENTATION.problem,
+  status: 'open',
+  suggestions: PRESENTATION.suggestions.map(({ text, kind }) => ({ text, kind })),
+}
+await act(async () => {
+  cardRoot.render(
+    React.createElement(PresentationCard, {
+      phase: 'result',
+      block: { kind: 'tool-result', call: { argsRaw: JSON.stringify(cardArgs) } },
+      t,
+      sessionId: 'session-live',
+    }),
+  )
+})
+check(
+  'the card shows this response presentation',
+  cardContainer.textContent.includes(PRESENTATION.title) &&
+    cardContainer.textContent.includes(PRESENTATION.problem),
+)
+check(
+  'the card has the same directions',
+  cardContainer.querySelectorAll('input[type="checkbox"]').length === PRESENTATION.suggestions.length,
+)
+check('the card claims no revision it cannot know', !cardContainer.textContent.includes('第 2 版'))
+const cardInputs = [...cardContainer.querySelectorAll('input[type="checkbox"]')]
+const cardSend = [...cardContainer.querySelectorAll('button')].find(
+  (button) => button.textContent === 'チャットへ送る',
+)
+sent.length = 0
+await act(async () => {
+  Simulate.change(cardInputs[1], { target: { checked: true } })
+})
+await act(async () => {
+  Simulate.click(cardSend)
+})
+check(
+  'the card sends from this session',
+  sent.length === 1 && sent[0].sessionId === 'session-live',
+)
+check(
+  'the card message omits the unknown revision',
+  sent.length === 1 &&
+    sent[0].message.startsWith(`Deliberation on the presentation “${PRESENTATION.title}”.`),
+)
 
 const dashboardNode = byLabel('dashboard')
 await fire(dashboardNode, new dom.window.MouseEvent('click', { bubbles: true }))

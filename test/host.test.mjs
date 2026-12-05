@@ -11,7 +11,6 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply } from '../index.js'
-import { PRESENTATION_FILE } from '../presentation.js'
 
 function workspace() {
   const dir = mkdtempSync(path.join(tmpdir(), 'cd-host-'))
@@ -293,27 +292,42 @@ test('a missing block, a missing service and a failed read stay apart', async ()
   assert.equal(broken.recall.state, 'error')
 })
 
-// D113: the presentation is the dashboard's own document. One tool writes it,
-// the projection reads it back, and the model graph and findings ledger are
-// untouched by it.
+
+// D114: the presentation belongs to the response that published it. The tool
+// call is the record; the projection folds the latest admitted one for this
+// session. There is no side file and no presentationMeta.
 
 const PRESENTATION_INPUT = {
   title: 'Where should the presentation live?',
-  problem: 'The dashboard is read-only today, so a presentation has no owner.',
-  proposal: 'Let the dashboard own one document, written by one tool.',
-  assumptions: ['The graph is for durable knowledge, not transient deliberation'],
-  consequences: ['One more writer in the plugin'],
-  uncertainties: ['Whether a second session should see it'],
-  evidence: [{ kind: 'file', ref: 'index.js', excerpt: 'Read-only.' }],
+  problem: 'The response needs a summary the human can understand and question.',
+  proposal: 'Let the call itself be the record, folded out of the session log.',
+  assumptions: ['The session log is the response record'],
+  consequences: ['The tab shows only this session'],
+  uncertainties: ['Whether a fork should inherit it'],
+  evidence: [{ kind: 'file', ref: 'presentation.js', excerpt: 'The tool writes nothing.' }],
   suggestions: [
-    { text: 'Should this be a graph node instead?', kind: 'framing' },
+    { text: 'Should the chat card carry the interaction too?', kind: 'scope' },
     { text: 'Would a separate store be simpler?', kind: 'alternative' },
-    { text: 'Who is allowed to publish?', kind: 'scope' },
+    { text: 'Who is the presentation for — this response or the issue?', kind: 'framing' },
   ],
 }
 
-function execFor(cwd) {
-  return { agent: { sessionId: 'session-test', session: { header: { cwd } } } }
+let nextSeq = 1
+
+function callEvent(callId, input, turn = 1) {
+  return {
+    type: 'tool/call',
+    seq: nextSeq++,
+    data: { name: 'presentation_publish', callId, arguments: JSON.stringify(input), turn },
+  }
+}
+
+function resultEvent(callId, isError = false) {
+  return {
+    type: 'tool/result',
+    seq: nextSeq++,
+    data: { message: { toolCallId: callId, isError } },
+  }
 }
 
 async function hostWith(service) {
@@ -324,85 +338,123 @@ async function hostWith(service) {
   return { host, tool }
 }
 
-test('the presentation tool stores one document and the projection reads it back', async () => {
+function initState(host, cwd, inheritedEventCount = 0) {
+  return host.definition.init({ cwd }, inheritedEventCount)
+}
+
+function viewAfter(host, state, events) {
+  const next = events.reduce((current, event) => host.definition.apply(current, event), state)
+  return host.definition.wire.view(next)
+}
+
+test('a successful publish becomes this session latest presentation', async () => {
   const cwd = workspace()
   const { host, tool } = await hostWith(undefined)
 
-  const result = await tool.execute(PRESENTATION_INPUT, execFor(cwd))
+  const result = await tool.execute(PRESENTATION_INPUT, {})
   assert.equal(result.ok, true)
-  assert.equal(result.revision, 1)
   assert.deepEqual(result.suggestions.map((suggestion) => suggestion.id), ['s1', 's2', 's3'])
+  assert.equal(result.revision, undefined, 'the projection owns the revision')
 
-  const view = host.definition.wire.view({ root: cwd, version: 0 })
+  const view = viewAfter(host, initState(host, cwd), [
+    callEvent('c1', PRESENTATION_INPUT),
+    resultEvent('c1'),
+  ])
   assert.equal(view.readState.presentation, 'ready')
   assert.equal(view.presentation.state, 'ready')
   assert.equal(view.presentation.value.title, PRESENTATION_INPUT.title)
   assert.equal(view.presentation.value.problem, PRESENTATION_INPUT.problem)
+  assert.equal(view.presentation.value.revision, 1)
+  assert.equal(view.presentation.value.turn, 1)
   assert.deepEqual(view.presentation.value.assumptions, PRESENTATION_INPUT.assumptions)
   assert.deepEqual(view.presentation.value.evidence, [
-    { kind: 'file', ref: 'index.js', excerpt: 'Read-only.' },
+    { kind: 'file', ref: 'presentation.js', excerpt: 'The tool writes nothing.' },
   ])
-  assert.equal(view.presentation.value.suggestions[0].kind, 'framing')
+  assert.equal(view.presentation.value.suggestions[0].kind, 'scope')
   assert.equal(view.presentation.value.status, 'open')
-
-  // The tree and findings sources are unchanged by the publish.
-  assert.equal(view.readState.tree, 'none')
-  assert.equal(view.readState.graph, 'unavailable')
 })
 
-test('publishing again replaces the presentation and counts the revision', async () => {
+test('a later response replaces the latest and counts the revision', async () => {
   const cwd = workspace()
-  const { host, tool } = await hostWith(undefined)
-  await tool.execute(PRESENTATION_INPUT, execFor(cwd))
-  const second = await tool.execute(
-    {
-      title: 'The revised question',
-      problem: PRESENTATION_INPUT.problem,
-      status: 'settled',
-      suggestions: [
-        { text: 'Is the premise still right?', kind: 'assumption' },
-        { text: 'What would make this moot?', kind: 'scope' },
-      ],
-    },
-    execFor(cwd),
-  )
-  assert.equal(second.revision, 2)
-
-  const view = host.definition.wire.view({ root: cwd, version: 0 })
+  const { host } = await hostWith(undefined)
+  const second = {
+    title: 'The revised question',
+    problem: PRESENTATION_INPUT.problem,
+    status: 'settled',
+    suggestions: [
+      { text: 'Is the premise still right?', kind: 'assumption' },
+      { text: 'What would make this moot?', kind: 'scope' },
+    ],
+  }
+  const view = viewAfter(host, initState(host, cwd), [
+    callEvent('c1', PRESENTATION_INPUT, 1),
+    resultEvent('c1'),
+    callEvent('c2', second, 2),
+    resultEvent('c2'),
+  ])
   assert.equal(view.presentation.value.revision, 2)
+  assert.equal(view.presentation.value.turn, 2)
   assert.equal(view.presentation.value.title, 'The revised question')
   assert.equal(view.presentation.value.status, 'settled')
   assert.equal(view.presentation.value.suggestions.length, 2)
-  // The replaced assumptions are gone: the document is the current understanding.
+  // The replaced response's assumptions are gone: latest is one response, not a merge.
   assert.deepEqual(view.presentation.value.assumptions, [])
 })
 
-test('a missing presentation and an unreadable one stay apart', async () => {
+test('a failed call, a malformed call, and a call whose turn ended never present', async () => {
   const cwd = workspace()
-  const missing = await viewOf(undefined, cwd)
-  assert.equal(missing.readState.presentation, 'missing')
-  assert.equal(missing.presentation.value, null)
+  const { host } = await hostWith(undefined)
 
-  const file = path.join(cwd, PRESENTATION_FILE)
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, '{ not json')
-  const broken = await viewOf(undefined, cwd)
-  assert.equal(broken.readState.presentation, 'error')
-  assert.equal(broken.presentation.value, null)
+  const failed = viewAfter(host, initState(host, cwd), [
+    callEvent('c1', PRESENTATION_INPUT),
+    resultEvent('c1', true),
+  ])
+  assert.equal(failed.presentation.state, 'missing')
+
+  const malformed = viewAfter(host, initState(host, cwd), [
+    {
+      type: 'tool/call',
+      seq: nextSeq++,
+      data: {
+        name: 'presentation_publish',
+        callId: 'c2',
+        arguments: JSON.stringify({ title: 'only a title' }),
+        turn: 1,
+      },
+    },
+    resultEvent('c2'),
+  ])
+  assert.equal(malformed.presentation.state, 'missing')
+
+  const interrupted = viewAfter(host, initState(host, cwd), [
+    callEvent('c3', PRESENTATION_INPUT),
+    { type: 'turn/start', seq: nextSeq++, data: {} },
+    resultEvent('c3'),
+  ])
+  assert.equal(interrupted.presentation.state, 'missing')
+})
+
+test('a fork does not inherit its parent presentation', async () => {
+  const cwd = workspace()
+  const { host } = await hostWith(undefined)
+  const view = viewAfter(host, initState(host, cwd, nextSeq + 100), [
+    callEvent('c1', PRESENTATION_INPUT),
+    resultEvent('c1'),
+  ])
+  assert.equal(view.presentation.state, 'missing')
 })
 
 test('the tool refuses fewer than two directions and names a duplicate', async () => {
-  const cwd = workspace()
   const { tool } = await hostWith(undefined)
 
   await assert.rejects(
-    tool.execute({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }, execFor(cwd)),
+    tool.execute({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }, {}),
     /2-5 distinct directions/,
   )
   await assert.rejects(
     tool.execute(
       { ...PRESENTATION_INPUT, suggestions: [{ text: 'same' }, { text: 'same' }] },
-      execFor(cwd),
+      {},
     ),
     /duplicate direction/,
   )
@@ -412,18 +464,17 @@ test('the tool refuses fewer than two directions and names a duplicate', async (
         ...PRESENTATION_INPUT,
         suggestions: [1, 2, 3, 4, 5, 6].map((n) => ({ text: `direction ${n}` })),
       },
-      execFor(cwd),
+      {},
     ),
     /at most 5 directions/,
   )
   await assert.rejects(
-    tool.execute({ ...PRESENTATION_INPUT, title: ' ' }, execFor(cwd)),
+    tool.execute({ ...PRESENTATION_INPUT, title: ' ' }, {}),
     /title must be a non-empty string/,
   )
 })
 
 test('one evaluation axis produces a warning, not a rejection', async () => {
-  const cwd = workspace()
   const { tool } = await hostWith(undefined)
   const result = await tool.execute(
     {
@@ -434,7 +485,7 @@ test('one evaluation axis produces a warning, not a rejection', async () => {
         { text: 'C?', kind: 'scope' },
       ],
     },
-    execFor(cwd),
+    {},
   )
   assert.equal(result.ok, true)
   assert.equal(result.warnings.length, 1)

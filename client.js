@@ -127,6 +127,10 @@ window.__ModuleLoader__.load({
         'The block the model hands a session, verbatim. The once-per-session bird’s-eye prompt (BIRDSEYE) is not included.',
       'dash.recall.empty': 'No recall block is recorded yet',
       'dash.presentation': 'Presentation',
+      'dash.presentation.definition':
+        'The presentation of the latest response in this session. Each response keeps its own card in the chat.',
+      'dash.card.title': 'Presentation',
+      'dash.card.unreadable': 'The call could not be read',
       'dash.presentation.none': 'No presentation is published',
       'dash.presentation.none.hint':
         'The agent can publish one with presentation_publish when a decision, an assumption, or the framing deserves your judgment.',
@@ -249,6 +253,9 @@ window.__ModuleLoader__.load({
       'dash.recall.definition': 'model 交给会话的召回块原文。不含每个会话只添加一次的俯瞰提示（BIRDSEYE）。',
       'dash.recall.empty': '尚未记录召回块',
       'dash.presentation': '陈述',
+      'dash.presentation.definition': '本会话最近一次回复的陈述。每次回复的卡片仍留在对话中。',
+      'dash.card.title': '陈述',
+      'dash.card.unreadable': '无法读取调用内容',
       'dash.presentation.none': '尚未发布陈述',
       'dash.presentation.none.hint':
         '当某个决定、假设或问题框架需要你的判断时，agent 可以用 presentation_publish 发布。',
@@ -370,6 +377,10 @@ window.__ModuleLoader__.load({
         'model がセッションに渡す想起ブロックの原文。セッションごとに一度だけ添える俯瞰の促し（BIRDSEYE）は含まない。',
       'dash.recall.empty': '想起ブロックはまだ記録されていない',
       'dash.presentation': 'プレゼンテーション',
+      'dash.presentation.definition':
+        'このセッションで最後に公開された応答のプレゼンテーション。応答ごとのカードはチャットに残ります。',
+      'dash.card.title': 'プレゼンテーション',
+      'dash.card.unreadable': '呼び出しの内容を読み取れませんでした',
       'dash.presentation.none': 'プレゼンテーションはまだ公開されていない',
       'dash.presentation.none.hint':
         '判断してほしい決定・前提・問題の捉え方があるとき、agent は presentation_publish で公開できます。',
@@ -728,6 +739,34 @@ window.__ModuleLoader__.load({
         lineHeight: '14px',
       },
       presentationBody: { display: 'flex', flexDirection: 'column', gap: '8px' },
+      presentationCompact: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 },
+      presentationTextClamped: {
+        display: '-webkit-box',
+        WebkitLineClamp: 3,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      },
+      toolCard: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        minWidth: 0,
+        padding: '8px 10px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-card-fill)',
+        color: T.text,
+        fontSize: '13px',
+        lineHeight: 1.45,
+      },
+      toolCardHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        color: T.text2,
+        fontSize: '12px',
+      },
+      toolIcon: { flex: 'none', opacity: 0.85 },
       presentationBlock: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
       presentationLabel: { color: T.text2, fontSize: '10px', lineHeight: '15px', fontWeight: 600 },
       presentationText: {
@@ -973,8 +1012,12 @@ window.__ModuleLoader__.load({
      * words the agent answers.
      */
     function composeDeliberation(presentation, chosen, question) {
+      const revision =
+        Number.isInteger(presentation.revision) && presentation.revision > 0
+          ? ` (revision ${presentation.revision})`
+          : ''
       const lines = [
-        `Deliberation on the presentation “${presentation.title}” (revision ${presentation.revision}).`,
+        `Deliberation on the presentation “${presentation.title}”${revision}.`,
       ]
       if (chosen.length > 0) {
         lines.push('', chosen.length === 1 ? 'Selected direction:' : 'Selected directions:')
@@ -1001,16 +1044,94 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** The recorded arguments of a tool call, or undefined while they are incomplete. */
+    function argsOf(block) {
+      if (block === null || typeof block !== 'object') return undefined
+      const raw =
+        typeof block.argsRaw === 'string'
+          ? block.argsRaw
+          : block.call !== null && block.call !== undefined && typeof block.call.argsRaw === 'string'
+            ? block.call.argsRaw
+            : ''
+      if (raw === '') return undefined
+      try {
+        const parsed = JSON.parse(raw)
+        return parsed !== null && typeof parsed === 'object' ? parsed : undefined
+      } catch {
+        return undefined
+      }
+    }
+
     /**
-     * The presentation and its directions (D113).
+     * The presentation a tool call carries (D114).
      *
-     * This is the only interactive card in the view: the human selects one or
+     * The chat card draws from the call's own arguments — the same record the
+     * projection folds — rather than from a separate persisted projection. That
+     * is what makes the card belong to this response: no revision is known here,
+     * and the message a selection produces simply omits it.
+     */
+    function presentationFromArgs(args) {
+      if (args === null || typeof args !== 'object') return undefined
+      const title = typeof args.title === 'string' ? args.title.trim() : ''
+      const problem = typeof args.problem === 'string' ? args.problem.trim() : ''
+      if (title === '' || problem === '') return undefined
+      const suggestions = []
+      for (const item of Array.isArray(args.suggestions) ? args.suggestions : []) {
+        if (item === null || typeof item !== 'object' || typeof item.text !== 'string') continue
+        const text = item.text.trim()
+        if (text === '') continue
+        suggestions.push({
+          id: `s${suggestions.length + 1}`,
+          text,
+          ...(typeof item.kind === 'string' ? { kind: item.kind } : {}),
+          ...(typeof item.why === 'string' && item.why.trim() !== '' ? { why: item.why.trim() } : {}),
+        })
+        if (suggestions.length >= 5) break
+      }
+      if (suggestions.length < 2) return undefined
+      const proposal = typeof args.proposal === 'string' ? args.proposal.trim() : ''
+      const notes = typeof args.notes === 'string' ? args.notes.trim() : ''
+      const strings = (value) =>
+        Array.isArray(value)
+          ? value.filter((entry) => typeof entry === 'string' && entry.trim() !== '').map((entry) => entry.trim()).slice(0, 12)
+          : []
+      const evidence = Array.isArray(args.evidence)
+        ? args.evidence
+            .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.ref === 'string')
+            .slice(0, 12)
+            .map((entry) => ({
+              kind: ['file', 'command', 'url', 'note'].includes(entry.kind) ? entry.kind : 'note',
+              ref: entry.ref,
+              ...(typeof entry.excerpt === 'string' && entry.excerpt !== '' ? { excerpt: entry.excerpt } : {}),
+            }))
+        : []
+      return {
+        revision: 0,
+        turn: 0,
+        status: args.status === 'settled' ? 'settled' : 'open',
+        title,
+        problem,
+        ...(proposal === '' ? {} : { proposal }),
+        assumptions: strings(args.assumptions),
+        consequences: strings(args.consequences),
+        uncertainties: strings(args.uncertainties),
+        evidence,
+        suggestions,
+        ...(notes === '' ? {} : { notes }),
+      }
+    }
+
+    /**
+     * The presentation and its directions (D113/D114).
+     *
+     * The same component draws the tab's latest presentation and each chat
+     * card, so the two surfaces cannot drift apart. The human selects one or
      * more directions, may add a question of their own, and sends the result to
      * the main chat as their own message. The view keeps no copy of the
-     * discussion — the chat does that — and the presentation itself is replaced
-     * by the agent when the understanding changes.
+     * discussion — the chat does that.
      */
-    function PresentationSection({ presentation, readState, t, sessions, sessionId }) {
+    function PresentationSection({ presentation, readState, t, sessions, sessionId, compact = false }) {
+      const uid = React.useId()
       const [selected, setSelected] = React.useState([])
       const [question, setQuestion] = React.useState('')
       const [sending, setSending] = React.useState(false)
@@ -1087,16 +1208,25 @@ window.__ModuleLoader__.load({
             value.status === 'settled'
               ? h('span', { style: styles.presentationStatus }, t('dash.presentation.settled'))
               : null,
-            h('span', null, phrase(t, 'dash.presentation.revision', { n: value.revision })),
-            typeof value.updatedAt === 'string' && value.updatedAt !== ''
-              ? h('span', null, formatAgo(value.updatedAt, t))
+            Number.isInteger(value.revision) && value.revision > 0
+              ? h('span', null, phrase(t, 'dash.presentation.revision', { n: value.revision }))
               : null,
           ),
         )
         blocks.push(h('div', { key: 'title', style: styles.presentationTitle }, value.title))
         blocks.push(
           h(PresentationBlock, { key: 'problem', label: t('dash.presentation.problem') }, [
-            h('p', { key: 'p', style: styles.presentationText }, value.problem),
+            h(
+              'p',
+              {
+                key: 'p',
+                style: compact
+                  ? { ...styles.presentationText, ...styles.presentationTextClamped }
+                  : styles.presentationText,
+                title: compact ? value.problem : undefined,
+              },
+              value.problem,
+            ),
           ]),
         )
         if (typeof value.proposal === 'string' && value.proposal !== '') {
@@ -1144,8 +1274,8 @@ window.__ModuleLoader__.load({
           )
         }
 
-        const directionsId = `presentation-directions-${value.revision}`
-        const questionId = `presentation-question-${value.revision}`
+        const directionsId = `${uid}-directions`
+        const questionId = `${uid}-question`
         blocks.push(
           h(
             'div',
@@ -1229,17 +1359,86 @@ window.__ModuleLoader__.load({
       }
 
       return h(
-        'section',
-        { style: styles.card, 'aria-labelledby': 'presentation-heading' },
+        compact ? 'div' : 'section',
+        {
+          style: compact ? styles.presentationCompact : styles.card,
+          ...(compact ? {} : { 'aria-labelledby': `${uid}-heading` }),
+        },
+        compact
+          ? null
+          : h(
+              'div',
+              { style: styles.sectionHead },
+              h('h2', { id: `${uid}-heading`, style: styles.sectionTitle }, t('dash.presentation')),
+              value !== undefined && value !== null && suggestions.length > 0
+                ? h('span', { style: styles.sectionCount }, `${suggestions.length} ${t('dash.presentation.directions')}`)
+                : null,
+            ),
+        compact ? null : h('div', { style: styles.presentationHint }, t('dash.presentation.definition')),
+        body,
+      )
+    }
+
+    /**
+     * One response's presentation, drawn inside the conversation as a tool card.
+     *
+     * It reads the call's own arguments, so it replays from the log and belongs
+     * to this response. It carries the same picker as the tab: the human can
+     * deliberate without leaving the chat.
+     */
+    function PresentationCard(props) {
+      const t = props.t
+      const value = presentationFromArgs(argsOf(props.block))
+      const header = (extra) =>
         h(
           'div',
-          { style: styles.sectionHead },
-          h('h2', { id: 'presentation-heading', style: styles.sectionTitle }, t('dash.presentation')),
-          value !== undefined && value !== null && suggestions.length > 0
-            ? h('span', { style: styles.sectionCount }, `${suggestions.length} ${t('dash.presentation.directions')}`)
+          { style: styles.toolCardHead },
+          presentationIcon(),
+          h('span', null, t('dash.card.title')),
+          extra ?? null,
+        )
+      if (value === undefined) {
+        return h(
+          'div',
+          { style: styles.toolCard, 'data-tool': 'presentation' },
+          header(props.phase === 'preparing' ? null : h('span', { style: styles.presentationHint }, t('dash.card.unreadable'))),
+          props.phase === 'preparing'
+            ? h('div', { style: styles.empty }, t('dash.presentation.sending'))
+            : null,
+        )
+      }
+      return h(
+        'div',
+        { style: styles.toolCard, 'data-tool': 'presentation' },
+        header(
+          value.status === 'settled'
+            ? h('span', { style: styles.presentationStatus }, t('dash.presentation.settled'))
             : null,
         ),
-        body,
+        h(PresentationSection, {
+          presentation: { state: 'ready', value },
+          readState: { presentation: 'ready' },
+          t,
+          sessions: rootSessions,
+          sessionId: sessionIdOf(props),
+          compact: true,
+        }),
+      )
+    }
+
+    function presentationIcon() {
+      return h(
+        'svg',
+        {
+          width: 14,
+          height: 14,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': true,
+          style: styles.toolIcon,
+        },
+        h('rect', { x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.4 }),
+        h('path', { d: 'M5 6h6M5 8.5h6M5 11h3.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
       )
     }
 
@@ -2444,6 +2643,15 @@ window.__ModuleLoader__.load({
               label: () => t('view.dashboard'),
             },
             DashboardView,
+          ),
+        )
+        // Each response's presentation card, drawn from that call's arguments
+        // (D114). It carries the same picker as the tab, so deliberation can
+        // start in the chat without opening another view.
+        ctx.slots.inject('tool.call.toolview', () =>
+          ctx.slots.register(
+            { name: 'tool.call.toolview', key: 'presentation_publish', locale: NS },
+            PresentationCard,
           ),
         )
       },
