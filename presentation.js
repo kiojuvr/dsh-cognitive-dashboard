@@ -446,24 +446,6 @@ export function registerPresentationTool(ctx, directoryOf) {
             `write a question and reply in the chat.${warnings}`,
         )
       },
-      // The chat card reads this projection rather than the model-facing text,
-      // so a replayed session draws the same card (the findings card does the same).
-      presentationMeta: (_args, value) => {
-        const result = value
-        if (result === null || typeof result !== 'object' || result.ok !== true) {
-          return { v: 1, ok: false, error: result?.error ?? 'unknown reason' }
-        }
-        return {
-          v: 1,
-          ok: true,
-          title: result.title,
-          revision: result.revision,
-          status: result.status,
-          problem: result.problem,
-          suggestions: result.suggestions,
-          warnings: result.warnings,
-        }
-      },
     },
     async execute(rawArgs, exec) {
       const parsed = parsePresentationInput(rawArgs)
@@ -484,7 +466,6 @@ export function registerPresentationTool(ctx, directoryOf) {
         title: presentation.title,
         status: presentation.status,
         updatedAt: presentation.updatedAt,
-        problem: presentation.problem,
         suggestions: presentation.suggestions,
         warnings: parsed.warnings,
       }
