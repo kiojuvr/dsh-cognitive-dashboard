@@ -30,6 +30,11 @@ window.__ModuleLoader__.load({
 
     const NS = 'cognitive-dashboard'
 
+    // The Client `sessions` service, captured at apply. The Conversation service
+    // is scope-addressed, so the view needs the session's own scope before it
+    // can queue a message into that session's chat.
+    let rootSessions
+
     const en = {
       'view.dashboard': 'Cognition',
       'dash.title': 'Cognition',
@@ -121,6 +126,36 @@ window.__ModuleLoader__.load({
       'dash.recall.definition':
         'The block the model hands a session, verbatim. The once-per-session bird’s-eye prompt (BIRDSEYE) is not included.',
       'dash.recall.empty': 'No recall block is recorded yet',
+      'dash.presentation': 'Presentation',
+      'dash.presentation.none': 'No presentation is published',
+      'dash.presentation.none.hint':
+        'The agent can publish one with presentation_publish when a decision, an assumption, or the framing deserves your judgment.',
+      'dash.presentation.revision': 'rev {n}',
+      'dash.presentation.settled': 'settled',
+      'dash.presentation.problem': 'Problem',
+      'dash.presentation.proposal': 'Proposal',
+      'dash.presentation.assumptions': 'Assumptions',
+      'dash.presentation.consequences': 'Consequences',
+      'dash.presentation.uncertainties': 'Uncertainties',
+      'dash.presentation.evidence': 'Evidence',
+      'dash.presentation.notes': 'Notes',
+      'dash.presentation.directions': 'Directions to explore',
+      'dash.presentation.directions.hint':
+        'Select one or more, or write your own question. Your message goes to the main chat, so the agent can answer in the discussion.',
+      'dash.presentation.question': 'Your question or observation',
+      'dash.presentation.question.placeholder':
+        'Ask about an assumption, a different criterion, or the framing itself…',
+      'dash.presentation.send': 'Send to chat',
+      'dash.presentation.sending': 'Sending…',
+      'dash.presentation.sent': 'Sent to the chat',
+      'dash.presentation.failed': 'Could not send: {message}',
+      'dash.presentation.nosession': 'This view is not attached to a session, so it cannot send.',
+      'dash.suggestion.scope': 'scope',
+      'dash.suggestion.criterion': 'criterion',
+      'dash.suggestion.framing': 'framing',
+      'dash.suggestion.assumption': 'assumption',
+      'dash.suggestion.alternative': 'alternative',
+      'dash.suggestion.other': 'direction',
     }
 
     const zh = {
@@ -213,6 +248,34 @@ window.__ModuleLoader__.load({
       'dash.recall': '召回块',
       'dash.recall.definition': 'model 交给会话的召回块原文。不含每个会话只添加一次的俯瞰提示（BIRDSEYE）。',
       'dash.recall.empty': '尚未记录召回块',
+      'dash.presentation': '陈述',
+      'dash.presentation.none': '尚未发布陈述',
+      'dash.presentation.none.hint':
+        '当某个决定、假设或问题框架需要你的判断时，agent 可以用 presentation_publish 发布。',
+      'dash.presentation.revision': '第 {n} 版',
+      'dash.presentation.settled': '已结',
+      'dash.presentation.problem': '问题',
+      'dash.presentation.proposal': '提案',
+      'dash.presentation.assumptions': '前提',
+      'dash.presentation.consequences': '后果',
+      'dash.presentation.uncertainties': '不确定',
+      'dash.presentation.evidence': '证据',
+      'dash.presentation.notes': '备注',
+      'dash.presentation.directions': '可探索的方向',
+      'dash.presentation.directions.hint': '选择一个或多个，或写下自己的问题。消息会发送到主对话，agent 可以在讨论中回答。',
+      'dash.presentation.question': '你的问题或观察',
+      'dash.presentation.question.placeholder': '可以质疑前提、换一个评价标准，或质疑问题框架本身…',
+      'dash.presentation.send': '发送到对话',
+      'dash.presentation.sending': '发送中…',
+      'dash.presentation.sent': '已发送到对话',
+      'dash.presentation.failed': '发送失败：{message}',
+      'dash.presentation.nosession': '此视图未绑定会话，无法发送。',
+      'dash.suggestion.scope': '范围',
+      'dash.suggestion.criterion': '标准',
+      'dash.suggestion.framing': '框架',
+      'dash.suggestion.assumption': '前提',
+      'dash.suggestion.alternative': '替代方案',
+      'dash.suggestion.other': '方向',
     }
 
     const ja = {
@@ -306,6 +369,35 @@ window.__ModuleLoader__.load({
       'dash.recall.definition':
         'model がセッションに渡す想起ブロックの原文。セッションごとに一度だけ添える俯瞰の促し（BIRDSEYE）は含まない。',
       'dash.recall.empty': '想起ブロックはまだ記録されていない',
+      'dash.presentation': 'プレゼンテーション',
+      'dash.presentation.none': 'プレゼンテーションはまだ公開されていない',
+      'dash.presentation.none.hint':
+        '判断してほしい決定・前提・問題の捉え方があるとき、agent は presentation_publish で公開できます。',
+      'dash.presentation.revision': '第 {n} 版',
+      'dash.presentation.settled': '決着',
+      'dash.presentation.problem': '問題',
+      'dash.presentation.proposal': '提案',
+      'dash.presentation.assumptions': '前提',
+      'dash.presentation.consequences': '帰結',
+      'dash.presentation.uncertainties': '不確かさ',
+      'dash.presentation.evidence': '根拠',
+      'dash.presentation.notes': '補足',
+      'dash.presentation.directions': '探索できる方向',
+      'dash.presentation.directions.hint':
+        '1つ以上を選ぶか、自分の問いを書いてください。メッセージはメインのチャットへ送られ、agent が議論の中で答えます。',
+      'dash.presentation.question': 'あなたの問い・気づき',
+      'dash.presentation.question.placeholder': '前提を疑う、別の評価基準を出す、問題の枠組み自体を問う…',
+      'dash.presentation.send': 'チャットへ送る',
+      'dash.presentation.sending': '送信中…',
+      'dash.presentation.sent': 'チャットへ送りました',
+      'dash.presentation.failed': '送れませんでした: {message}',
+      'dash.presentation.nosession': 'このビューはセッションに紐づいていないため送信できません。',
+      'dash.suggestion.scope': '範囲',
+      'dash.suggestion.criterion': '基準',
+      'dash.suggestion.framing': '枠組み',
+      'dash.suggestion.assumption': '前提',
+      'dash.suggestion.alternative': '代替案',
+      'dash.suggestion.other': '方向',
     }
 
     const T = {
@@ -606,6 +698,135 @@ window.__ModuleLoader__.load({
         color: T.text2,
       },
       emptyTitle: { color: T.text, fontSize: '14px', lineHeight: '20px', fontWeight: 600 },
+      // The presentation (D113). It is the one card that asks the reader for
+      // something, so it leads the view and its directions are controls, not
+      // prose: a checkbox row per direction and a free-text field for anything
+      // the directions miss. The rest of the view stays read-only.
+      presentationTitle: {
+        color: T.text,
+        fontSize: '14px',
+        lineHeight: '21px',
+        fontWeight: 600,
+        overflowWrap: 'anywhere',
+      },
+      presentationMeta: {
+        display: 'flex',
+        gap: '6px',
+        flexWrap: 'wrap',
+        alignItems: 'baseline',
+        color: T.text3,
+        fontSize: '10px',
+        lineHeight: '15px',
+      },
+      presentationStatus: {
+        flex: 'none',
+        padding: '0 5px',
+        border: '0.5px solid ' + T.border,
+        borderRadius: '4px',
+        color: T.text2,
+        fontSize: '10px',
+        lineHeight: '14px',
+      },
+      presentationBody: { display: 'flex', flexDirection: 'column', gap: '8px' },
+      presentationBlock: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
+      presentationLabel: { color: T.text2, fontSize: '10px', lineHeight: '15px', fontWeight: 600 },
+      presentationText: {
+        margin: 0,
+        color: T.text,
+        fontSize: '12px',
+        lineHeight: '18px',
+        overflowWrap: 'anywhere',
+        whiteSpace: 'pre-wrap',
+      },
+      presentationList: {
+        margin: 0,
+        paddingLeft: '18px',
+        color: T.text,
+        fontSize: '12px',
+        lineHeight: '18px',
+      },
+      presentationItem: { overflowWrap: 'anywhere' },
+      presentationHint: { color: T.text3, fontSize: '10px', lineHeight: '15px' },
+      suggestionList: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        margin: 0,
+        padding: 0,
+        listStyle: 'none',
+      },
+      suggestionRow: {
+        display: 'flex',
+        gap: '8px',
+        alignItems: 'flex-start',
+        padding: '7px 9px',
+        border: '0.5px solid ' + T.borderSoft,
+        borderRadius: T.radius,
+        background: T.surface,
+        cursor: 'pointer',
+        minWidth: 0,
+      },
+      suggestionRowChecked: {
+        border: '0.5px solid ' + T.business,
+        background: TONE_BG.business,
+      },
+      suggestionCheck: { flex: 'none', marginTop: '2px', accentColor: T.business },
+      suggestionBody: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
+      suggestionHead: { display: 'flex', gap: '6px', alignItems: 'baseline', minWidth: 0 },
+      suggestionText: {
+        color: T.text,
+        fontSize: '12px',
+        lineHeight: '18px',
+        overflowWrap: 'anywhere',
+      },
+      suggestionKind: {
+        flex: 'none',
+        padding: '0 5px',
+        border: '0.5px solid ' + T.border,
+        borderRadius: '4px',
+        color: T.text2,
+        fontSize: '10px',
+        lineHeight: '14px',
+        whiteSpace: 'nowrap',
+      },
+      suggestionWhy: { color: T.text2, fontSize: '10px', lineHeight: '15px', overflowWrap: 'anywhere' },
+      questionLabel: { color: T.text2, fontSize: '10px', lineHeight: '15px', fontWeight: 600 },
+      questionInput: {
+        width: '100%',
+        boxSizing: 'border-box',
+        minHeight: '54px',
+        resize: 'vertical',
+        padding: '6px 8px',
+        border: '0.5px solid ' + T.border,
+        borderRadius: '4px',
+        background: 'transparent',
+        color: T.text,
+        fontSize: '12px',
+        lineHeight: '18px',
+        fontFamily: 'inherit',
+      },
+      presentationFooter: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' },
+      sendButton: {
+        flex: 'none',
+        padding: '4px 12px',
+        border: '0.5px solid ' + T.business,
+        borderRadius: '4px',
+        background: TONE_BG.business,
+        color: T.text,
+        fontSize: '12px',
+        lineHeight: '18px',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+      },
+      sendButtonDisabled: { opacity: 0.5, cursor: 'default' },
+      sendStatus: { color: T.text2, fontSize: '11px', lineHeight: '16px' },
+      sendError: { color: T.error, fontSize: '11px', lineHeight: '16px', overflowWrap: 'anywhere' },
+      evidenceItem: { color: T.text2, fontSize: '11px', lineHeight: '16px', overflowWrap: 'anywhere' },
+      evidenceRef: {
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: '10px',
+        overflowWrap: 'anywhere',
+      },
       // The recall block (D108). It is shown verbatim: the indentation and the
       // line breaks carry the structure (tree depth, sections), so it is a
       // wrapping `pre`, not a list. No height cap — a cap would hide the
@@ -638,6 +859,21 @@ window.__ModuleLoader__.load({
     }
     function translate(props) {
       return typeof props.t === 'function' ? props.t : (key) => key
+    }
+
+    /**
+     * The session this view is drawn for. It is the standard Session prop the
+     * Conversation shell supplies to every session-scoped slot; the fallback
+     * keeps the view renderable in tests and in an embedded position that only
+     * carries the snapshot.
+     */
+    function sessionIdOf(props) {
+      if (typeof props.sessionId === 'string' && props.sessionId !== '') return props.sessionId
+      const session = props.session
+      if (session !== null && typeof session === 'object' && typeof session.sessionId === 'string') {
+        return session.sessionId
+      }
+      return undefined
     }
 
     function phrase(t, key, replacements) {
@@ -720,6 +956,290 @@ window.__ModuleLoader__.load({
         { style: styles.confidence, title: info.hint === '' ? info.label : info.hint },
         info.label,
         info.hint === '' ? null : h('span', { style: visuallyHidden }, ` (${info.hint})`),
+      )
+    }
+
+    function suggestionKindLabel(kind, t) {
+      return labelOr(t, `dash.suggestion.${kind}`, t('dash.suggestion.other'))
+    }
+
+    /**
+     * The message a selection becomes.
+     *
+     * It is self-contained on purpose: the agent receives it as an ordinary user
+     * turn in the main chat, with no dashboard context attached, so the title and
+     * revision say what is being discussed and each chosen direction is copied
+     * verbatim. Nothing is paraphrased here — the words the human picked are the
+     * words the agent answers.
+     */
+    function composeDeliberation(presentation, chosen, question) {
+      const lines = [
+        `Deliberation on the presentation “${presentation.title}” (revision ${presentation.revision}).`,
+      ]
+      if (chosen.length > 0) {
+        lines.push('', chosen.length === 1 ? 'Selected direction:' : 'Selected directions:')
+        for (const suggestion of chosen) lines.push(`- ${suggestion.text}`)
+      }
+      if (question !== '') lines.push('', 'My question:', question)
+      return lines.join('\n')
+    }
+
+    function PresentationBlock({ label, children }) {
+      return h(
+        'div',
+        { style: styles.presentationBlock },
+        h('div', { style: styles.presentationLabel }, label),
+        ...children,
+      )
+    }
+
+    function PresentationTextList({ items }) {
+      return h(
+        'ul',
+        { style: styles.presentationList },
+        items.map((item, index) => h('li', { key: `${index}`, style: styles.presentationItem }, item)),
+      )
+    }
+
+    /**
+     * The presentation and its directions (D113).
+     *
+     * This is the only interactive card in the view: the human selects one or
+     * more directions, may add a question of their own, and sends the result to
+     * the main chat as their own message. The view keeps no copy of the
+     * discussion — the chat does that — and the presentation itself is replaced
+     * by the agent when the understanding changes.
+     */
+    function PresentationSection({ presentation, readState, t, sessions, sessionId }) {
+      const [selected, setSelected] = React.useState([])
+      const [question, setQuestion] = React.useState('')
+      const [sending, setSending] = React.useState(false)
+      const [sent, setSent] = React.useState(false)
+      const [error, setError] = React.useState('')
+
+      const value = presentation !== null && typeof presentation === 'object' ? presentation.value : undefined
+      const state =
+        (typeof readState?.presentation === 'string' ? readState.presentation : undefined) ??
+        (presentation !== null && typeof presentation === 'object' ? presentation.state : undefined) ??
+        'missing'
+      const suggestions = Array.isArray(value?.suggestions) ? value.suggestions : []
+      const chosen = suggestions.filter((suggestion) => selected.includes(suggestion.id))
+      const canSend = !sending && (chosen.length > 0 || question.trim() !== '')
+
+      const toggle = (id) => {
+        setSent(false)
+        setError('')
+        setSelected((current) =>
+          current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+        )
+      }
+
+      const send = async () => {
+        if (!canSend) return
+        setSending(true)
+        setError('')
+        setSent(false)
+        try {
+          // The conversation service is scope-addressed: the session's own scope
+          // is what tells `send` which chat to queue the message into. Without a
+          // scope the view says so instead of guessing another session.
+          if (typeof sessionId !== 'string' || sessionId === '' || sessions === undefined) {
+            throw new Error(t('dash.presentation.nosession'))
+          }
+          const scope = sessions.scope(sessionId)
+          const conversation = scope === undefined ? undefined : scope.get('conversation')
+          if (conversation === null || conversation === undefined || typeof conversation.send !== 'function') {
+            throw new Error(t('dash.presentation.nosession'))
+          }
+          await conversation.send(composeDeliberation(value, chosen, question.trim()))
+          setSelected([])
+          setQuestion('')
+          setSent(true)
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : String(cause)
+          setError(
+            message === t('dash.presentation.nosession')
+              ? message
+              : phrase(t, 'dash.presentation.failed', { message }),
+          )
+        } finally {
+          setSending(false)
+        }
+      }
+
+      const emptyRow = (text) => h('div', { style: styles.empty }, text)
+      let body
+      if (state === 'error') {
+        body = emptyRow(t('dash.readError'))
+      } else if (value === undefined || value === null) {
+        body = h(
+          React.Fragment,
+          null,
+          emptyRow(t('dash.presentation.none')),
+          h('div', { style: styles.presentationHint }, t('dash.presentation.none.hint')),
+        )
+      } else {
+        const blocks = []
+        blocks.push(
+          h(
+            'div',
+            { key: 'meta', style: styles.presentationMeta },
+            value.status === 'settled'
+              ? h('span', { style: styles.presentationStatus }, t('dash.presentation.settled'))
+              : null,
+            h('span', null, phrase(t, 'dash.presentation.revision', { n: value.revision })),
+            typeof value.updatedAt === 'string' && value.updatedAt !== ''
+              ? h('span', null, formatAgo(value.updatedAt, t))
+              : null,
+          ),
+        )
+        blocks.push(h('div', { key: 'title', style: styles.presentationTitle }, value.title))
+        blocks.push(
+          h(PresentationBlock, { key: 'problem', label: t('dash.presentation.problem') }, [
+            h('p', { key: 'p', style: styles.presentationText }, value.problem),
+          ]),
+        )
+        if (typeof value.proposal === 'string' && value.proposal !== '') {
+          blocks.push(
+            h(PresentationBlock, { key: 'proposal', label: t('dash.presentation.proposal') }, [
+              h('p', { key: 'p', style: styles.presentationText }, value.proposal),
+            ]),
+          )
+        }
+        for (const [key, label] of [
+          ['assumptions', 'dash.presentation.assumptions'],
+          ['consequences', 'dash.presentation.consequences'],
+          ['uncertainties', 'dash.presentation.uncertainties'],
+        ]) {
+          const items = Array.isArray(value[key]) ? value[key] : []
+          if (items.length === 0) continue
+          blocks.push(
+            h(PresentationBlock, { key, label: t(label) }, [h(PresentationTextList, { key: 'l', items })]),
+          )
+        }
+        const evidence = Array.isArray(value.evidence) ? value.evidence : []
+        if (evidence.length > 0) {
+          blocks.push(
+            h(PresentationBlock, { key: 'evidence', label: t('dash.presentation.evidence') }, [
+              h(
+                'ul',
+                { key: 'l', style: styles.suggestionList },
+                evidence.map((item, index) =>
+                  h(
+                    'li',
+                    { key: `${index}`, style: styles.evidenceItem },
+                    h('span', { style: styles.evidenceRef }, `${item.kind}: ${item.ref}`),
+                    item.excerpt === undefined ? null : h('div', null, item.excerpt),
+                  ),
+                ),
+              ),
+            ]),
+          )
+        }
+        if (typeof value.notes === 'string' && value.notes !== '') {
+          blocks.push(
+            h(PresentationBlock, { key: 'notes', label: t('dash.presentation.notes') }, [
+              h('p', { key: 'p', style: styles.presentationText }, value.notes),
+            ]),
+          )
+        }
+
+        const directionsId = `presentation-directions-${value.revision}`
+        const questionId = `presentation-question-${value.revision}`
+        blocks.push(
+          h(
+            'div',
+            { key: 'directions', style: styles.presentationBlock },
+            h('div', { id: directionsId, style: styles.presentationLabel }, t('dash.presentation.directions')),
+            h(
+              'ul',
+              { style: styles.suggestionList, role: 'group', 'aria-labelledby': directionsId },
+              suggestions.map((suggestion) => {
+                const checked = selected.includes(suggestion.id)
+                return h(
+                  'li',
+                  { key: suggestion.id },
+                  h(
+                    'label',
+                    {
+                      style: checked
+                        ? { ...styles.suggestionRow, ...styles.suggestionRowChecked }
+                        : styles.suggestionRow,
+                    },
+                    h('input', {
+                      type: 'checkbox',
+                      checked,
+                      onChange: () => toggle(suggestion.id),
+                      style: styles.suggestionCheck,
+                    }),
+                    h(
+                      'span',
+                      { style: styles.suggestionBody },
+                      h(
+                        'span',
+                        { style: styles.suggestionHead },
+                        h('span', { style: styles.suggestionKind }, suggestionKindLabel(suggestion.kind, t)),
+                        h('span', { style: styles.suggestionText }, suggestion.text),
+                      ),
+                      typeof suggestion.why === 'string' && suggestion.why !== ''
+                        ? h('span', { style: styles.suggestionWhy }, suggestion.why)
+                        : null,
+                    ),
+                  ),
+                )
+              }),
+            ),
+            h('div', { style: styles.presentationHint }, t('dash.presentation.directions.hint')),
+          ),
+          h(
+            'div',
+            { key: 'question', style: styles.presentationBlock },
+            h('label', { htmlFor: questionId, style: styles.questionLabel }, t('dash.presentation.question')),
+            h('textarea', {
+              id: questionId,
+              style: styles.questionInput,
+              value: question,
+              placeholder: t('dash.presentation.question.placeholder'),
+              onChange: (event) => {
+                setQuestion(event.target.value)
+                setSent(false)
+              },
+            }),
+          ),
+          h(
+            'div',
+            { key: 'footer', style: styles.presentationFooter },
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: send,
+                disabled: !canSend,
+                style: canSend
+                  ? styles.sendButton
+                  : { ...styles.sendButton, ...styles.sendButtonDisabled },
+              },
+              sending ? t('dash.presentation.sending') : t('dash.presentation.send'),
+            ),
+            sent ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.sent')) : null,
+            error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
+          ),
+        )
+        body = h('div', { style: styles.presentationBody }, blocks)
+      }
+
+      return h(
+        'section',
+        { style: styles.card, 'aria-labelledby': 'presentation-heading' },
+        h(
+          'div',
+          { style: styles.sectionHead },
+          h('h2', { id: 'presentation-heading', style: styles.sectionTitle }, t('dash.presentation')),
+          value !== undefined && value !== null && suggestions.length > 0
+            ? h('span', { style: styles.sectionCount }, `${suggestions.length} ${t('dash.presentation.directions')}`)
+            : null,
+        ),
+        body,
       )
     }
 
@@ -1855,6 +2375,13 @@ window.__ModuleLoader__.load({
         'div',
         { ref: rootRef, style: styles.view },
         h('h1', { style: visuallyHidden }, t('dash.title')),
+        h(PresentationSection, {
+          presentation: data.presentation,
+          readState,
+          t,
+          sessions: rootSessions,
+          sessionId: sessionIdOf(props),
+        }),
         h(ObjectiveSection, {
           objective: { root: objectiveRoot, nodes },
           currentTask,
@@ -1875,7 +2402,7 @@ window.__ModuleLoader__.load({
         h(
           'p',
           { style: visuallyHidden },
-          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0}`,
+          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0} · ${t('dash.presentation')} ${data.presentation?.value?.title ?? t('dash.notRecorded')}`,
         ),
       )
     }
@@ -1895,8 +2422,9 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiConversation'],
+      inject: ['slots', 'locale', 'uiConversation', 'sessions'],
       apply(ctx) {
+        rootSessions = ctx.sessions ?? (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined)
         ctx.effect(
           () => ctx.locale.register(NS, { zh, en, ja }),
           'cognitive-dashboard: dictionaries',

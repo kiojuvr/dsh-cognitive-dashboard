@@ -14,16 +14,22 @@
  * instead of a command, so opening the dashboard does not add command rows to
  * the conversation log.
  *
- * Read-only. The projection never writes a ledger; it reads what the other
- * plugins maintain.
+ * Read-only with one exception: the presentation (D113). The dashboard owns the
+ * deliberation document the agent publishes and the browser draws, and it writes
+ * only that document — never the model graph and never the findings ledger.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { findProjectRoot } from '@kioju/dsh-cognitive-core'
+import { createDirectoryResolver, findProjectRoot } from '@kioju/dsh-cognitive-core'
+import {
+  PRESENTATION_INSTRUCTION,
+  readPresentation,
+  registerPresentationTool,
+} from './presentation.js'
 
 export const name = 'cognitive-dashboard'
-export const inject = ['sessionProjections']
+export const inject = ['sessionProjections', 'tools', 'systemPrompt']
 
 const FINDINGS_FILE = '.dsh/cognitive-findings/findings.json'
 const STALE_DAYS = 14
@@ -511,13 +517,14 @@ function snapshot(root, modelOf) {
     return {
       generatedAt,
       workspace: null,
-      readState: { findings: 'missing', graph: 'unavailable', tree: 'none' },
+      readState: { findings: 'missing', graph: 'unavailable', tree: 'none', presentation: 'missing' },
       objective: { root: null, nodes: [], currentPath: [] },
       currentTask: null,
       remaining: [],
       unlinkedTasks: 0,
       findings: { total: 0, byStatus: {}, byPriority: {}, open: [], stale: 0, decisions: 0 },
       recall: { state: 'missing' },
+      presentation: { state: 'missing', value: null },
     }
   }
 
@@ -543,6 +550,9 @@ function snapshot(root, modelOf) {
   // The block a session starts from, read in the same pass as the tree (D108).
   // The model's read is cached, so this costs no second read of the log.
   const recall = recallOf(modelOf, root)
+  // The presentation is the dashboard's own document (D113). It is read on the
+  // same pass as the ledgers so the card and the suggestions are one snapshot.
+  const presentation = readPresentation(root)
   const currentPath = nodes.filter((node) => node.current).map((node) => node.subject)
   const rootNode = nodes.find((node) => node.kind === 'objective' && node.depth === 0) ?? null
 
@@ -568,6 +578,7 @@ function snapshot(root, modelOf) {
       findings: findingsRead.state,
       graph: graph.state,
       tree: fromGraph ? 'graph' : 'none',
+      presentation: presentation.state,
     },
     objective: { root: rootNode, nodes, currentPath },
     currentTask: tree.currentTask,
@@ -584,6 +595,7 @@ function snapshot(root, modelOf) {
       decisions: Array.isArray(findingsDoc.decisions) ? findingsDoc.decisions.length : 0,
     },
     recall,
+    presentation,
   }
 }
 
@@ -591,9 +603,21 @@ export async function apply(ctx) {
   // The model plugin may be composed after this one (or not at all), so the
   // service is looked up per read, not captured at apply time.
   const modelOf = () => (typeof ctx.get === 'function' ? ctx.get('cognitiveGraph') : undefined)
+  // The presentation is the one document this plugin writes. The tool is its
+  // only writer, and it resolves the workspace the same way the other cognitive
+  // plugins do (D46): the effective working directory, then the project root.
+  const directoryOf = createDirectoryResolver(() =>
+    typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined,
+  )
+  registerPresentationTool(ctx, directoryOf)
+  ctx.systemPrompt.section({
+    name: 'cognitive-dashboard:presentation',
+    order: 902,
+    text: PRESENTATION_INSTRUCTION,
+  })
   const definition = {
     key: 'dashboard',
-    stateVersion: 4,
+    stateVersion: 5,
     stateSchema: passthrough,
     init: (header) => ({
       root:

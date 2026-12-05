@@ -11,6 +11,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply } from '../index.js'
+import { PRESENTATION_FILE } from '../presentation.js'
 
 function workspace() {
   const dir = mkdtempSync(path.join(tmpdir(), 'cd-host-'))
@@ -19,12 +20,24 @@ function workspace() {
 }
 
 function fakeHost(service) {
-  const host = { definition: null }
+  const host = { definition: null, tools: [], sections: [] }
   host.ctx = {
     sessionProjections: {
       register(definition) {
         host.definition = definition
         return Promise.resolve({ dispose: async () => {} })
+      },
+    },
+    tools: {
+      register(definition) {
+        host.tools.push(definition)
+        return () => {}
+      },
+    },
+    systemPrompt: {
+      section(section) {
+        host.sections.push(section)
+        return () => {}
       },
     },
     get(name) {
@@ -278,4 +291,159 @@ test('a missing block, a missing service and a failed read stay apart', async ()
     cwd,
   )
   assert.equal(broken.recall.state, 'error')
+})
+
+// D113: the presentation is the dashboard's own document. One tool writes it,
+// the projection reads it back, and the model graph and findings ledger are
+// untouched by it.
+
+const PRESENTATION_INPUT = {
+  title: 'Where should the presentation live?',
+  problem: 'The dashboard is read-only today, so a presentation has no owner.',
+  proposal: 'Let the dashboard own one document, written by one tool.',
+  assumptions: ['The graph is for durable knowledge, not transient deliberation'],
+  consequences: ['One more writer in the plugin'],
+  uncertainties: ['Whether a second session should see it'],
+  evidence: [{ kind: 'file', ref: 'index.js', excerpt: 'Read-only.' }],
+  suggestions: [
+    { text: 'Should this be a graph node instead?', kind: 'framing' },
+    { text: 'Would a separate store be simpler?', kind: 'alternative' },
+    { text: 'Who is allowed to publish?', kind: 'scope' },
+  ],
+}
+
+function execFor(cwd) {
+  return { agent: { sessionId: 'session-test', session: { header: { cwd } } } }
+}
+
+async function hostWith(service) {
+  const host = fakeHost(service)
+  await apply(host.ctx)
+  const tool = host.tools.find((definition) => definition.name === 'presentation_publish')
+  assert.ok(tool, 'presentation_publish is registered')
+  return { host, tool }
+}
+
+test('the presentation tool stores one document and the projection reads it back', async () => {
+  const cwd = workspace()
+  const { host, tool } = await hostWith(undefined)
+
+  const result = await tool.execute(PRESENTATION_INPUT, execFor(cwd))
+  assert.equal(result.ok, true)
+  assert.equal(result.revision, 1)
+  assert.deepEqual(result.suggestions.map((suggestion) => suggestion.id), ['s1', 's2', 's3'])
+
+  const view = host.definition.wire.view({ root: cwd, version: 0 })
+  assert.equal(view.readState.presentation, 'ready')
+  assert.equal(view.presentation.state, 'ready')
+  assert.equal(view.presentation.value.title, PRESENTATION_INPUT.title)
+  assert.equal(view.presentation.value.problem, PRESENTATION_INPUT.problem)
+  assert.deepEqual(view.presentation.value.assumptions, PRESENTATION_INPUT.assumptions)
+  assert.deepEqual(view.presentation.value.evidence, [
+    { kind: 'file', ref: 'index.js', excerpt: 'Read-only.' },
+  ])
+  assert.equal(view.presentation.value.suggestions[0].kind, 'framing')
+  assert.equal(view.presentation.value.status, 'open')
+
+  // The tree and findings sources are unchanged by the publish.
+  assert.equal(view.readState.tree, 'none')
+  assert.equal(view.readState.graph, 'unavailable')
+})
+
+test('publishing again replaces the presentation and counts the revision', async () => {
+  const cwd = workspace()
+  const { host, tool } = await hostWith(undefined)
+  await tool.execute(PRESENTATION_INPUT, execFor(cwd))
+  const second = await tool.execute(
+    {
+      title: 'The revised question',
+      problem: PRESENTATION_INPUT.problem,
+      status: 'settled',
+      suggestions: [
+        { text: 'Is the premise still right?', kind: 'assumption' },
+        { text: 'What would make this moot?', kind: 'scope' },
+      ],
+    },
+    execFor(cwd),
+  )
+  assert.equal(second.revision, 2)
+
+  const view = host.definition.wire.view({ root: cwd, version: 0 })
+  assert.equal(view.presentation.value.revision, 2)
+  assert.equal(view.presentation.value.title, 'The revised question')
+  assert.equal(view.presentation.value.status, 'settled')
+  assert.equal(view.presentation.value.suggestions.length, 2)
+  // The replaced assumptions are gone: the document is the current understanding.
+  assert.deepEqual(view.presentation.value.assumptions, [])
+})
+
+test('a missing presentation and an unreadable one stay apart', async () => {
+  const cwd = workspace()
+  const missing = await viewOf(undefined, cwd)
+  assert.equal(missing.readState.presentation, 'missing')
+  assert.equal(missing.presentation.value, null)
+
+  const file = path.join(cwd, PRESENTATION_FILE)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, '{ not json')
+  const broken = await viewOf(undefined, cwd)
+  assert.equal(broken.readState.presentation, 'error')
+  assert.equal(broken.presentation.value, null)
+})
+
+test('the tool refuses fewer than two directions and names a duplicate', async () => {
+  const cwd = workspace()
+  const { tool } = await hostWith(undefined)
+
+  await assert.rejects(
+    tool.execute({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }, execFor(cwd)),
+    /2-5 distinct directions/,
+  )
+  await assert.rejects(
+    tool.execute(
+      { ...PRESENTATION_INPUT, suggestions: [{ text: 'same' }, { text: 'same' }] },
+      execFor(cwd),
+    ),
+    /duplicate direction/,
+  )
+  await assert.rejects(
+    tool.execute(
+      {
+        ...PRESENTATION_INPUT,
+        suggestions: [1, 2, 3, 4, 5, 6].map((n) => ({ text: `direction ${n}` })),
+      },
+      execFor(cwd),
+    ),
+    /at most 5 directions/,
+  )
+  await assert.rejects(
+    tool.execute({ ...PRESENTATION_INPUT, title: ' ' }, execFor(cwd)),
+    /title must be a non-empty string/,
+  )
+})
+
+test('one evaluation axis produces a warning, not a rejection', async () => {
+  const cwd = workspace()
+  const { tool } = await hostWith(undefined)
+  const result = await tool.execute(
+    {
+      ...PRESENTATION_INPUT,
+      suggestions: [
+        { text: 'A?', kind: 'scope' },
+        { text: 'B?', kind: 'scope' },
+        { text: 'C?', kind: 'scope' },
+      ],
+    },
+    execFor(cwd),
+  )
+  assert.equal(result.ok, true)
+  assert.equal(result.warnings.length, 1)
+  assert.match(result.warnings[0], /same kind/)
+})
+
+test('the presentation instruction is registered once', async () => {
+  const { host } = await hostWith(undefined)
+  const sections = host.sections.filter((section) => section.name === 'cognitive-dashboard:presentation')
+  assert.equal(sections.length, 1)
+  assert.match(sections[0].text, /presentation_publish/)
 })

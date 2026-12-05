@@ -16,15 +16,42 @@ is read-only: it does not judge the work or block progress.
 
 | Order | Section | Purpose |
 |---|---|---|
-| 1 | Objective tree | Shows how components support objectives and which branch contains the current work. |
-| 2 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
-| 3 | Open findings | Lists findings by priority and shows their kind, age, and staleness. |
-| 4 | Recall block | Shows the text the model plugin supplies to the session, preserving indentation and line breaks. |
+| 1 | Presentation and directions | Shows the issue the agent wants judged, and lets the human pick a direction or write a question. |
+| 2 | Objective tree | Shows how components support objectives and which branch contains the current work. |
+| 3 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
+| 4 | Open findings | Lists findings by priority and shows their kind, age, and staleness. |
+| 5 | Recall block | Shows the text the model plugin supplies to the session, preserving indentation and line breaks. |
+
+The presentation comes first because it is the only part of the view that is
+waiting on the reader. Everything below it is context for the same decision.
 
 The tab label is the visible title. A visually hidden `h1` preserves the
 heading for screen readers without repeating it on the page. The detail panel
 sits beside the tree and wraps below it when space is limited. Bottom padding
 keeps content clear of the floating composer.
+
+## The presentation
+
+The presentation is the agent's answer to "what should the human judge here?".
+It is free text with optional sections — problem, proposal, assumptions,
+consequences, uncertainties, evidence, notes — rather than a fixed report
+template, because a rigid template would shape the question instead of
+describing it. Two to five directions follow. They are checkboxes, not prose:
+the reader can select several, add a question in their own words, and send the
+result to the main chat as their own message. That message is the only thing
+the view sends; it is composed from the title, revision, and the selected
+direction texts verbatim, so nothing is paraphrased between the choice and the
+agent.
+
+The directions are meant to differ in evaluation scope, evaluation criterion,
+or problem formulation. The interface cannot verify that difference, so it
+does not pretend to: it shows the agent's kind label when one is given and
+leaves the judgment to the reader. The one mechanical check is a warning in the
+tool result when every direction uses the same kind — a nudge to the agent
+before the human sees the list, not a gate.
+
+A settled presentation stays visible with a `settled` label. It is history the
+reader may still want, not a decision that was taken automatically.
 
 ## Reading the objective tree
 
@@ -50,10 +77,19 @@ its `cognitiveGraph` service and reads the workspace findings ledger directly.
 The web client renders the host's `dashboard` projection. The model plugin
 owns event-log projection and recall assembly.
 
+The presentation is the dashboard's own document at
+`.dsh/cognitive-dashboard/presentation.json`. The agent writes it through
+`presentation_publish`; the host reads it in the same pass as the other two
+sources. It is deliberately not a graph node (the graph is durable knowledge
+with supersession semantics, not the current state of one deliberation) and not
+a findings row (a finding is deferred work, not a question for the human).
+
 The view distinguishes unrecorded data, unreadable data, and an unavailable
 model plugin. An unrecorded task list does not imply that no work remains.
 If some Git history cannot be read, the dashboard reports the available count
-as a lower bound and identifies the affected implementation paths.
+as a lower bound and identifies the affected implementation paths. A missing
+presentation is "not recorded", not an error; a file that exists but cannot be
+parsed is "could not read".
 
 The recall block wraps long lines without changing the text. It does not
 include the bird's-eye check (`BIRDSEYE`) that can be added to a session's prompt

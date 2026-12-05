@@ -2,7 +2,7 @@
 
 > 日本語: [README.ja.md](README.ja.md)
 
-A read-only **Cognition** tab for the DSH Web GUI: the objective, the current task, the other open work, the findings, and the recall block a session starts from — in one place, so you can decide whether to continue, change course, or stop.
+A **Cognition** tab for the DSH Web GUI: the presentation you are being asked to judge, the objective, the current task, the other open work, the findings, and the recall block a session starts from — in one place, so you can decide whether to continue, change course, or stop.
 
 ## Why this exists
 
@@ -12,7 +12,8 @@ This tab is the human half of `dsh-cognitive-*`; the agent's half is the recall 
 
 ## What you get
 
-- Open one tab and see the objective, the current task, and the other open work.
+- Open one tab and see the presentation, the objective, the current task, and the other open work.
+- The presentation states the problem, proposal, assumptions, consequences, uncertainties, and evidence, and carries a few directions that differ in scope, criterion, or framing. Select one or more (or write your own question) and send them to the main chat.
 - The objective tree shows how the work decomposes, where the current path runs, how much was invested, and how much is accepted.
 - Open findings sit in the same view, in priority order.
 - The recall block shows the exact text the model receives: the agent's memory is not a black box.
@@ -32,8 +33,8 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 ## What appears after install
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
-- Four sections, top to bottom: the objective tree, the current task and the other open work, open findings, the recall block.
-- Read-only: it adds no command rows to the conversation and writes no ledger.
+- Five sections, top to bottom: the presentation, the objective tree, the current task and the other open work, open findings, the recall block.
+- The presentation is the only thing the tab can change, and only by sending your message: it adds no command rows to the conversation, and the agent writes the presentation through one tool.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
 
@@ -80,10 +81,19 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### Order
 
-1. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
-2. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
-3. **Open findings** — priority order, kind, age, status, staleness.
-4. **Recall block** — the text the model received, verbatim.
+1. **Presentation** — the problem the agent wants you to judge, its assumptions and uncertainties, and the directions you can pick.
+2. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
+3. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
+4. **Open findings** — priority order, kind, age, status, staleness.
+5. **Recall block** — the text the model received, verbatim.
+
+### The presentation and its directions
+
+The agent publishes a presentation with `presentation_publish` when a decision, an assumption, or the framing of the problem deserves your judgment. It is not a status report: it states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw.
+
+Under it are two to five **directions to explore**. They are meant to differ — in evaluation scope, evaluation criterion, or problem formulation — rather than to be more options inside the same line of thought. Tick one or more, and add a question of your own if the directions miss what you want to ask. **Send to chat** delivers your message to the main chat as your own turn, so the agent answers in the discussion where the rest of the work happens.
+
+The presentation is replaced when the understanding changes; the chat keeps the discussion that produced it. A `settled` presentation stays visible but is no longer asking for a decision.
 
 ### The objective tree
 
@@ -124,7 +134,9 @@ Read it to check what the agent was told, not to grade it.
 
 ## Design stance
 
-The layout follows the Digital Agency dashboard design guide: the objective tree is the whole picture and comes first, then the current task and the other open work as context, then the open findings, then the recall block as the material behind them. There is no page verdict, no score, and no threshold. Absence is shown as `not recorded` or `could not read`, never as success. Status is carried by a glyph and a word as well as a colour.
+The layout follows the Digital Agency dashboard design guide: the presentation comes first because it is the one thing waiting on you, then the objective tree as the whole picture, then the current task and the other open work as context, then the open findings, then the recall block as the material behind them. There is no page verdict, no score, and no threshold. Absence is shown as `not recorded` or `could not read`, never as success. Status is carried by a glyph and a word as well as a colour.
+
+The tab reads the model graph, the findings ledger, and its own presentation document. It writes only that one document, and only through the `presentation_publish` tool; it never writes the graph or the findings ledger.
 
 The layout and accessibility choices are in [docs/DESIGN.md](docs/DESIGN.md); behaviour and limitations in [docs/DETAIL.md](docs/DETAIL.md).
 
@@ -143,7 +155,7 @@ Each plugin is independent. Install model + dashboard for the full view; add fin
 
 ## Development
 
-`npm install` also installs the test dependencies (react, react-dom, jsdom). `npm test` drives the host projection against a graph snapshot and renders the client in jsdom: the radial tree, the node panel, keyboard navigation, search/zoom/collapse, the empty states, the recall block, and the missing-model state.
+`npm install` also installs the test dependencies (react, react-dom, jsdom). `npm test` drives the host projection against a graph snapshot and the presentation tool, and renders the client in jsdom: the radial tree, the node panel, keyboard navigation, search/zoom/collapse, the empty states, the recall block, the presentation with its selectable directions, and the missing-model state.
 
 ## License
 

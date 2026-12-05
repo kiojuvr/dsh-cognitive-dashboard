@@ -60,6 +60,10 @@ const plugin = captured.factory((name) => {
   throw new Error(`unexpected require: ${name}`)
 })
 
+// D113: the view sends a selected direction into the session's own chat through
+// the scope-addressed Conversation service. The fake records the send instead of
+// starting a turn.
+const sent = []
 const ctx = {
   effect(fn) {
     fn()
@@ -73,6 +77,20 @@ const ctx = {
     },
   },
   uiConversation: { views: { register() {} } },
+  sessions: {
+    scope(id) {
+      return {
+        get(name) {
+          if (name !== 'conversation') return undefined
+          return {
+            async send(message) {
+              sent.push({ sessionId: id, message })
+            },
+          }
+        },
+      }
+    },
+  },
   slots: {
     inject(_name, fn) {
       fn()
@@ -220,10 +238,28 @@ const RECALL_TEXT = [
  * dashboard projection, so there is no second key to answer.
  */
 const projectOf = (key, dashboard) => dashboard
+const PRESENTATION = {
+  revision: 2,
+  updatedAt: now,
+  status: 'open',
+  title: 'プレゼンテーションの置き場所',
+  problem: 'dashboard は読み取り専用で、置き場所がない。',
+  proposal: 'dashboard が1つの文書を持ち、1つのツールだけが書く。',
+  assumptions: ['graph は長期の知識に使う'],
+  consequences: ['書き手が1つ増える'],
+  uncertainties: ['別セッションから見えるべきか'],
+  evidence: [{ kind: 'file', ref: 'index.js', excerpt: 'Read-only.' }],
+  suggestions: [
+    { id: 's1', kind: 'framing', text: 'graph のノードにすべきでは？', why: '所有権が変わる' },
+    { id: 's2', kind: 'alternative', text: '別のストアの方が単純では？' },
+    { id: 's3', kind: 'scope', text: '誰が公開できるべきか？' },
+  ],
+}
 const data = {
   generatedAt: now,
   workspace: 'C:/workspace',
-  readState: { findings: 'ready', graph: 'ready', tree: 'graph' },
+  readState: { findings: 'ready', graph: 'ready', tree: 'graph', presentation: 'ready' },
+  presentation: { state: 'ready', value: PRESENTATION },
   objective: {
     root: nodes[0],
     nodes,
@@ -295,7 +331,13 @@ async function fire(element, event) {
 }
 
 await act(async () => {
-  root.render(React.createElement(View, { useProjection: (key) => projectOf(key, data), t }))
+  root.render(
+    React.createElement(View, {
+      useProjection: (key) => projectOf(key, data),
+      sessionId: 'session-live',
+      t,
+    }),
+  )
 })
 
 const tab = captured.slotMeta
@@ -342,6 +384,41 @@ check(
   byLabel('dashboard').getAttribute('aria-level') === '3' &&
     byLabel('objective').getAttribute('aria-level') === '1',
 )
+
+// D113: the presentation leads the view, its directions are controls, and the
+// selection is sent into this session's chat as the human's own message.
+check(
+  'the presentation leads the view',
+  text().includes('プレゼンテーション') &&
+    text().includes('プレゼンテーションの置き場所') &&
+    text().includes('dashboard は読み取り専用で、置き場所がない。'),
+)
+check('the revision and the evidence are shown', text().includes('第 2 版') && text().includes('index.js'))
+const directionInputs = [...container.querySelectorAll('input[type="checkbox"]')]
+check('each direction is a checkbox', directionInputs.length === PRESENTATION.suggestions.length)
+const sendButton = [...container.querySelectorAll('button')].find(
+  (button) => button.textContent === 'チャットへ送る',
+)
+check('send is disabled before a choice', sendButton !== undefined && sendButton.disabled === true)
+await act(async () => {
+  Simulate.change(directionInputs[0], { target: { checked: true } })
+})
+check('selecting a direction enables send', sendButton.disabled === false)
+await act(async () => {
+  Simulate.click(sendButton)
+})
+check(
+  'the message goes to this session',
+  sent.length === 1 && sent[0].sessionId === 'session-live',
+)
+check(
+  'the message carries the title and the chosen direction verbatim',
+  sent.length === 1 &&
+    sent[0].message.includes('プレゼンテーションの置き場所') &&
+    sent[0].message.includes('- graph のノードにすべきでは？'),
+)
+check('send reports success', text().includes('チャットへ送りました'))
+check('the selection is cleared after sending', directionInputs[0].checked === false)
 
 const dashboardNode = byLabel('dashboard')
 await fire(dashboardNode, new dom.window.MouseEvent('click', { bubbles: true }))
@@ -466,7 +543,8 @@ await act(async () => {
       useProjection: () => ({
         ...data,
         workspace: 'C:/empty',
-        readState: { findings: 'missing', graph: 'missing', tree: 'none' },
+        readState: { findings: 'missing', graph: 'missing', tree: 'none', presentation: 'missing' },
+        presentation: { state: 'missing', value: null },
         objective: { root: null, nodes: [], currentPath: [] },
         currentTask: null,
         remaining: [],
@@ -480,6 +558,11 @@ await act(async () => {
 check(
   'an empty workspace is not shown as normal',
   emptyContainer.textContent.includes('未記録') && !emptyContainer.textContent.includes('✓'),
+)
+check(
+  'a missing presentation is not drawn as one',
+  emptyContainer.textContent.includes('プレゼンテーションはまだ公開されていない') &&
+    emptyContainer.querySelectorAll('input[type="checkbox"]').length === 0,
 )
 
 // The recall block card (D108): the text a session starts from, verbatim.

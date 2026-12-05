@@ -1,11 +1,15 @@
 # dsh-cognitive-dashboard — DSH bundle patch layer
 #
 # Registers the cognitive dashboard plugin. The Host half contributes one
-# session projection (key: dashboard) that reads the workspace ledgers; the Web
-# client contributes one conversation view tab (Cognition).
+# session projection (key: dashboard) that reads the workspace ledgers, one
+# model tool (presentation_publish) that writes the presentation document, and
+# a short instruction; the Web client contributes one conversation view tab
+# (Cognition).
 #
-# Read-only: the dashboard never writes the ledgers. Data lives beside the
-# workspace, not in the DSH home.
+# The dashboard reads the model graph, the findings ledger, and its own
+# presentation document. It writes only the presentation, and only through the
+# tool. Data lives beside the workspace, not in the DSH home:
+#   <projectRoot>/.dsh/cognitive-dashboard/presentation.json
 
 - insert:
     - id: cognitive-dashboard
