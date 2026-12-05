@@ -144,6 +144,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.evidence': 'Evidence',
       'dash.presentation.notes': 'Notes',
       'dash.presentation.directions': 'Directions to explore',
+      'dash.presentation.directionCount': '{n} directions',
       'dash.presentation.directions.hint':
         'Select one or more, or write your own question. Your message goes to the main chat, so the agent can answer in the discussion.',
       'dash.presentation.question': 'Your question or observation',
@@ -269,6 +270,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.evidence': '证据',
       'dash.presentation.notes': '备注',
       'dash.presentation.directions': '可探索的方向',
+      'dash.presentation.directionCount': '{n} 个方向',
       'dash.presentation.directions.hint': '选择一个或多个，或写下自己的问题。消息会发送到主对话，agent 可以在讨论中回答。',
       'dash.presentation.question': '你的问题或观察',
       'dash.presentation.question.placeholder': '可以质疑前提、换一个评价标准，或质疑问题框架本身…',
@@ -394,6 +396,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.evidence': '根拠',
       'dash.presentation.notes': '補足',
       'dash.presentation.directions': '探索できる方向',
+      'dash.presentation.directionCount': '{n} 方向',
       'dash.presentation.directions.hint':
         '1つ以上を選ぶか、自分の問いを書いてください。メッセージはメインのチャットへ送られ、agent が議論の中で答えます。',
       'dash.presentation.question': 'あなたの問い・気づき',
@@ -1371,7 +1374,11 @@ window.__ModuleLoader__.load({
               { style: styles.sectionHead },
               h('h2', { id: `${uid}-heading`, style: styles.sectionTitle }, t('dash.presentation')),
               value !== undefined && value !== null && suggestions.length > 0
-                ? h('span', { style: styles.sectionCount }, `${suggestions.length} ${t('dash.presentation.directions')}`)
+                ? h(
+                    'span',
+                    { style: styles.sectionCount },
+                    phrase(t, 'dash.presentation.directionCount', { n: suggestions.length }),
+                  )
                 : null,
             ),
         compact ? null : h('div', { style: styles.presentationHint }, t('dash.presentation.definition')),
