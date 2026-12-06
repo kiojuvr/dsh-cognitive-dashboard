@@ -2794,11 +2794,12 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiConversation', 'sessions'],
+      inject: ['slots', 'locale', 'uiConversation', 'sessions', 'remote', 'remote.commands'],
       apply(ctx) {
         rootSessions = ctx.sessions ?? (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined)
-        rootCommandsOf = () =>
-          typeof ctx.get === 'function' ? ctx.get('remote')?.commands : ctx.remote?.commands
+        // Declared in `inject`, so the property path resolves; the getter keeps
+        // the lookup at click time rather than freezing it at apply (D116).
+        rootCommandsOf = () => ctx.remote?.commands
         ctx.effect(
           () => ctx.locale.register(NS, { zh, en, ja }),
           'cognitive-dashboard: dictionaries',
