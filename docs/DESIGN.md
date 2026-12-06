@@ -33,10 +33,12 @@ keeps content clear of the floating composer.
 ## The presentation
 
 A presentation belongs to the response that published it. The call's arguments
-are the record: the chat renders each response's call as a card in the flow,
-and the tab folds the latest admitted call for the session. That is why there is
-no side file and no second history — the session log already holds every
-response, and the tab's copy is a projection of it.
+are the record: the chat draws the card after that response's final answer (the
+turn tail), and the tab folds the latest admitted call for the session. A tool
+row would sit inside the collapsed process group, where the card would not be
+seen, so the tail is the surface. That is also why there is no side file and no
+second history — the session log already holds every response, and the tab's
+copy is a projection of it.
 
 The presentation is free text with optional sections — problem, proposal,
 assumptions, consequences, uncertainties, evidence, notes — rather than a fixed

@@ -130,7 +130,6 @@ window.__ModuleLoader__.load({
       'dash.presentation.definition':
         'The presentation of the latest response in this session. Each response keeps its own card in the chat.',
       'dash.card.title': 'Presentation',
-      'dash.card.unreadable': 'The call could not be read',
       'dash.presentation.none': 'No presentation is published',
       'dash.presentation.none.hint':
         'The agent can publish one with presentation_publish when a decision, an assumption, or the framing deserves your judgment.',
@@ -256,7 +255,6 @@ window.__ModuleLoader__.load({
       'dash.presentation': '陈述',
       'dash.presentation.definition': '本会话最近一次回复的陈述。每次回复的卡片仍留在对话中。',
       'dash.card.title': '陈述',
-      'dash.card.unreadable': '无法读取调用内容',
       'dash.presentation.none': '尚未发布陈述',
       'dash.presentation.none.hint':
         '当某个决定、假设或问题框架需要你的判断时，agent 可以用 presentation_publish 发布。',
@@ -382,7 +380,6 @@ window.__ModuleLoader__.load({
       'dash.presentation.definition':
         'このセッションで最後に公開された応答のプレゼンテーション。応答ごとのカードはチャットに残ります。',
       'dash.card.title': 'プレゼンテーション',
-      'dash.card.unreadable': '呼び出しの内容を読み取れませんでした',
       'dash.presentation.none': 'プレゼンテーションはまだ公開されていない',
       'dash.presentation.none.hint':
         '判断してほしい決定・前提・問題の捉え方があるとき、agent は presentation_publish で公開できます。',
@@ -749,19 +746,6 @@ window.__ModuleLoader__.load({
         WebkitBoxOrient: 'vertical',
         overflow: 'hidden',
       },
-      toolCard: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        minWidth: 0,
-        padding: '8px 10px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: '10px',
-        background: 'var(--dsw-alias-card-fill)',
-        color: T.text,
-        fontSize: '13px',
-        lineHeight: 1.45,
-      },
       toolCardHead: {
         display: 'flex',
         alignItems: 'center',
@@ -770,6 +754,20 @@ window.__ModuleLoader__.load({
         fontSize: '12px',
       },
       toolIcon: { flex: 'none', opacity: 0.85 },
+      tailCard: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        minWidth: 0,
+        margin: '10px 0 2px',
+        padding: '10px 12px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-card-fill)',
+        color: T.text,
+        fontSize: '13px',
+        lineHeight: 1.45,
+      },
       presentationBlock: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
       presentationLabel: { color: T.text2, fontSize: '10px', lineHeight: '15px', fontWeight: 600 },
       presentationText: {
@@ -1047,83 +1045,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** The recorded arguments of a tool call, or undefined while they are incomplete. */
-    function argsOf(block) {
-      if (block === null || typeof block !== 'object') return undefined
-      const raw =
-        typeof block.argsRaw === 'string'
-          ? block.argsRaw
-          : block.call !== null && block.call !== undefined && typeof block.call.argsRaw === 'string'
-            ? block.call.argsRaw
-            : ''
-      if (raw === '') return undefined
-      try {
-        const parsed = JSON.parse(raw)
-        return parsed !== null && typeof parsed === 'object' ? parsed : undefined
-      } catch {
-        return undefined
-      }
-    }
-
-    /**
-     * The presentation a tool call carries (D114).
-     *
-     * The chat card draws from the call's own arguments — the same record the
-     * projection folds — rather than from a separate persisted projection. That
-     * is what makes the card belong to this response: no revision is known here,
-     * and the message a selection produces simply omits it.
-     */
-    function presentationFromArgs(args) {
-      if (args === null || typeof args !== 'object') return undefined
-      const title = typeof args.title === 'string' ? args.title.trim() : ''
-      const problem = typeof args.problem === 'string' ? args.problem.trim() : ''
-      if (title === '' || problem === '') return undefined
-      const suggestions = []
-      for (const item of Array.isArray(args.suggestions) ? args.suggestions : []) {
-        if (item === null || typeof item !== 'object' || typeof item.text !== 'string') continue
-        const text = item.text.trim()
-        if (text === '') continue
-        suggestions.push({
-          id: `s${suggestions.length + 1}`,
-          text,
-          ...(typeof item.kind === 'string' ? { kind: item.kind } : {}),
-          ...(typeof item.why === 'string' && item.why.trim() !== '' ? { why: item.why.trim() } : {}),
-        })
-        if (suggestions.length >= 5) break
-      }
-      if (suggestions.length < 2) return undefined
-      const proposal = typeof args.proposal === 'string' ? args.proposal.trim() : ''
-      const notes = typeof args.notes === 'string' ? args.notes.trim() : ''
-      const strings = (value) =>
-        Array.isArray(value)
-          ? value.filter((entry) => typeof entry === 'string' && entry.trim() !== '').map((entry) => entry.trim()).slice(0, 12)
-          : []
-      const evidence = Array.isArray(args.evidence)
-        ? args.evidence
-            .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.ref === 'string')
-            .slice(0, 12)
-            .map((entry) => ({
-              kind: ['file', 'command', 'url', 'note'].includes(entry.kind) ? entry.kind : 'note',
-              ref: entry.ref,
-              ...(typeof entry.excerpt === 'string' && entry.excerpt !== '' ? { excerpt: entry.excerpt } : {}),
-            }))
-        : []
-      return {
-        revision: 0,
-        turn: 0,
-        status: args.status === 'settled' ? 'settled' : 'open',
-        title,
-        problem,
-        ...(proposal === '' ? {} : { proposal }),
-        assumptions: strings(args.assumptions),
-        consequences: strings(args.consequences),
-        uncertainties: strings(args.uncertainties),
-        evidence,
-        suggestions,
-        ...(notes === '' ? {} : { notes }),
-      }
-    }
-
     /**
      * The presentation and its directions (D113/D114).
      *
@@ -1387,37 +1308,29 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * One response's presentation, drawn inside the conversation as a tool card.
+     * One response's presentation, drawn after that response's final answer.
      *
-     * It reads the call's own arguments, so it replays from the log and belongs
-     * to this response. It carries the same picker as the tab: the human can
-     * deliberate without leaving the chat.
+     * The turn tail is the visible place: a tool row lives inside the collapsed
+     * process group, where a card would not be seen. The projection keeps each
+     * turn's presentation, so an older response keeps its card after a later one
+     * publishes. It carries the same picker as the tab.
      */
-    function PresentationCard(props) {
-      const t = props.t
-      const value = presentationFromArgs(argsOf(props.block))
-      const header = (extra) =>
+    function PresentationTail({ turn, useProjection, t, sessionId }) {
+      const data = useProjection('dashboard')
+      if (turn === null || typeof turn !== 'object' || typeof turn.turn !== 'number') return null
+      // The tail is the completed response's own place; a turn still running has
+      // no card yet, and the tab keeps showing the latest one it already has.
+      if (turn.end === undefined) return null
+      const value = data?.presentations?.[String(turn.turn)]
+      if (value === null || value === undefined) return null
+      return h(
+        'div',
+        { style: styles.tailCard, 'data-presentation-turn': turn.turn },
         h(
           'div',
           { style: styles.toolCardHead },
           presentationIcon(),
           h('span', null, t('dash.card.title')),
-          extra ?? null,
-        )
-      if (value === undefined) {
-        return h(
-          'div',
-          { style: styles.toolCard, 'data-tool': 'presentation' },
-          header(props.phase === 'preparing' ? null : h('span', { style: styles.presentationHint }, t('dash.card.unreadable'))),
-          props.phase === 'preparing'
-            ? h('div', { style: styles.empty }, t('dash.presentation.sending'))
-            : null,
-        )
-      }
-      return h(
-        'div',
-        { style: styles.toolCard, 'data-tool': 'presentation' },
-        header(
           value.status === 'settled'
             ? h('span', { style: styles.presentationStatus }, t('dash.presentation.settled'))
             : null,
@@ -1427,7 +1340,7 @@ window.__ModuleLoader__.load({
           readState: { presentation: 'ready' },
           t,
           sessions: rootSessions,
-          sessionId: sessionIdOf(props),
+          sessionId: sessionIdOf({ sessionId }),
           compact: true,
         }),
       )
@@ -2652,13 +2565,18 @@ window.__ModuleLoader__.load({
             DashboardView,
           ),
         )
-        // Each response's presentation card, drawn from that call's arguments
-        // (D114). It carries the same picker as the tab, so deliberation can
-        // start in the chat without opening another view.
-        ctx.slots.inject('tool.call.toolview', () =>
+        // Each response's presentation card, drawn after the turn's final answer
+        // (D114). A tool row lives in the collapsed process group; the turn tail
+        // is where the card is actually seen. It carries the same picker as the tab.
+        ctx.slots.inject('conversation.chat.turnTail', () =>
           ctx.slots.register(
-            { name: 'tool.call.toolview', key: 'presentation_publish', locale: NS },
-            PresentationCard,
+            {
+              name: 'conversation.chat.turnTail',
+              id: 'cognitive-dashboard-presentation',
+              order: 30,
+              locale: NS,
+            },
+            PresentationTail,
           ),
         )
       },

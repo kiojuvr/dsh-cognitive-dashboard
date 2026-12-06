@@ -372,6 +372,9 @@ test('a successful publish becomes this session latest presentation', async () =
   ])
   assert.equal(view.presentation.value.suggestions[0].kind, 'scope')
   assert.equal(view.presentation.value.status, 'open')
+  // The chat's turn tail reads the entry for its own turn (D114).
+  assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
+  assert.equal(view.presentations['1'].revision, 1)
 })
 
 test('a later response replaces the latest and counts the revision', async () => {
@@ -399,6 +402,12 @@ test('a later response replaces the latest and counts the revision', async () =>
   assert.equal(view.presentation.value.suggestions.length, 2)
   // The replaced response's assumptions are gone: latest is one response, not a merge.
   assert.deepEqual(view.presentation.value.assumptions, [])
+  // Both turns keep their own presentation for the chat's tails.
+  assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
+  assert.equal(view.presentations['1'].revision, 1)
+  assert.equal(view.presentations['2'].title, 'The revised question')
+  assert.equal(view.presentations['2'].revision, 2)
+  assert.equal(view.presentations['2'].status, 'settled')
 })
 
 test('a failed call, a malformed call, and a call whose turn ended never present', async () => {

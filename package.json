@@ -1,6 +1,6 @@
 {
   "name": "@kioju/dsh-cognitive-dashboard",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "A user-facing dashboard for the cognitive layer: each response's presentation, the objective tree, the current task, findings, and the recall block a session starts from.",
   "type": "module",
   "main": "index.js",
@@ -33,7 +33,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-tool"
+        "@deepseek-ai/dsh-client-ui-chat"
       ]
     }
   },

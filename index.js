@@ -514,6 +514,23 @@ function graphTaskView(node, serves) {
   }
 }
 
+/**
+ * The presentations kept for the chat's turn tails, by turn.
+ *
+ * The tab reads the latest one; each completed turn's tail reads its own entry
+ * so a response keeps its card after later responses publish (D114).
+ */
+function presentationMapOf(presentationState) {
+  const map = {}
+  const byTurn = presentationState?.byTurn
+  if (byTurn === null || typeof byTurn !== 'object') return map
+  for (const [turn, entry] of Object.entries(byTurn)) {
+    const view = presentationView(entry)
+    if (view !== null) map[turn] = view
+  }
+  return map
+}
+
 function snapshot(root, modelOf, presentationState) {
   const generatedAt = new Date().toISOString()
   // The presentation is this session's own latest response artifact (D114).
@@ -524,6 +541,7 @@ function snapshot(root, modelOf, presentationState) {
     state: presentationValue === null ? 'missing' : 'ready',
     value: presentationValue,
   }
+  const presentations = presentationMapOf(presentationState)
   if (root === undefined) {
     return {
       generatedAt,
@@ -536,6 +554,7 @@ function snapshot(root, modelOf, presentationState) {
       findings: { total: 0, byStatus: {}, byPriority: {}, open: [], stale: 0, decisions: 0 },
       recall: { state: 'missing' },
       presentation,
+      presentations,
     }
   }
 
@@ -604,6 +623,7 @@ function snapshot(root, modelOf, presentationState) {
     },
     recall,
     presentation,
+    presentations,
   }
 }
 
@@ -620,7 +640,7 @@ export async function apply(ctx) {
   })
   const definition = {
     key: 'dashboard',
-    stateVersion: 6,
+    stateVersion: 7,
     stateSchema: passthrough,
     init: (header, inheritedEventCount) => ({
       root:

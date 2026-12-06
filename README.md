@@ -4,7 +4,7 @@
 
 A **Cognition** tab for the DSH Web GUI: the presentation of each response, the objective, the current task, the other open work, the findings, and the recall block a session starts from — in one place, so you can decide whether to continue, change course, or stop.
 
-Each response that has something worth understanding publishes a presentation, and it appears as a card in the chat: what the response asks you to judge, what it assumes, what follows, and a few directions that differ in scope, criterion, or framing. The **Cognition** tab shows the latest one for the session.
+Each response that has something worth understanding publishes a presentation, and it appears at the end of that response: what the response asks you to judge, what it assumes, what follows, and a few directions that differ in scope, criterion, or framing. The **Cognition** tab shows the latest one for the session.
 
 ## Why this exists
 
@@ -36,7 +36,7 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
 - Five sections, top to bottom: the latest presentation, the objective tree, the current task and the other open work, open findings, the recall block.
-- A **presentation card** in the chat for each response that published one. The card carries the same directions and send action as the tab.
+- A **presentation card** at the end of each response that published one. The card carries the same directions and send action as the tab.
 - The dashboard writes nothing: the presentation is the response's own tool call, folded from the session log. It adds no command rows to the conversation.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
@@ -92,7 +92,7 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### The presentation and its directions
 
-When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent publishes a presentation with `presentation_publish`. It belongs to that response: the call's arguments are the record, and the chat shows it as a card in the flow.
+When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent publishes a presentation with `presentation_publish`. It belongs to that response: the call's arguments are the record, and the card is drawn after that response's final answer, where the chat shows it.
 
 The presentation states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send to chat** delivers your message to the main chat as your own turn.
 

@@ -33,6 +33,12 @@ const MIN_SUGGESTIONS = 2
 const MAX_SUGGESTIONS = 5
 const MAX_LIST_ITEMS = 12
 const MAX_EVIDENCE = 12
+/**
+ * Presentations kept for the chat's turn tails. The tab only needs the latest;
+ * older turns keep their card while they are within this window, and the tool
+ * call itself stays in the process log beyond it.
+ */
+const MAX_RETAINED_TURNS = 20
 
 const text = (value) => [{ type: 'text', text: value }]
 
@@ -186,7 +192,7 @@ export function parsePresentationInput(raw) {
 
 /** The empty fold state for one session. */
 export function emptyPresentationState(inheritedEventCount = 0) {
-  return { inheritedEventCount, latest: null, count: 0, pending: {} }
+  return { inheritedEventCount, latest: null, count: 0, pending: {}, byTurn: {}, turns: [] }
 }
 
 /**
@@ -231,11 +237,22 @@ export function foldPresentation(state, event) {
     delete pending[callId]
     if (message.isError === true) return { ...state, pending }
     const revision = state.count + 1
+    const presentation = { revision, turn: call.turn, ...call.input }
+    // The tab reads `latest`; the chat's turn tail reads the entry for its own
+    // turn, so a response keeps its card after later responses publish.
+    const byTurn = { ...(state.byTurn ?? {}), [call.turn]: presentation }
+    const turns = [
+      ...(Array.isArray(state.turns) ? state.turns : []).filter((turn) => turn !== call.turn),
+      call.turn,
+    ]
+    while (turns.length > MAX_RETAINED_TURNS) delete byTurn[turns.shift()]
     return {
       ...state,
       pending,
       count: revision,
-      latest: { revision, turn: call.turn, ...call.input },
+      latest: presentation,
+      byTurn,
+      turns,
     }
   }
 
