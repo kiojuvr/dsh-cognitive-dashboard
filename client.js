@@ -34,9 +34,10 @@ window.__ModuleLoader__.load({
     // is scope-addressed, so the view needs the session's own scope before it
     // can queue a message into that session's chat.
     let rootSessions
-    // The client command service, captured at apply. The settings section runs
-    // the host `/presentation` command through it (D116).
-    let rootCommands
+    // The client command service, resolved lazily at click time. Declaring it
+    // in `inject` made the whole plugin fail to load when the service was not
+    // ready, so it is looked up only when the settings change (D116).
+    let rootCommandsOf = () => undefined
 
     const en = {
       'view.dashboard': 'Cognition',
@@ -1111,7 +1112,7 @@ window.__ModuleLoader__.load({
      * state. The mode is changed through the host `/presentation` command, so
      * the setting and its display cannot disagree.
      */
-    function PresentationSettings({ presentation, mode, t, sessionId, commands }) {
+    function PresentationSettings({ presentation, mode, t, sessionId, commandsOf }) {
       const [current, setCurrent] = React.useState(mode)
       const [saving, setSaving] = React.useState(false)
       const [requested, setRequested] = React.useState(false)
@@ -1130,6 +1131,7 @@ window.__ModuleLoader__.load({
         setSaving(true)
         setError('')
         try {
+          const commands = typeof commandsOf === 'function' ? commandsOf() : undefined
           if (typeof sessionId !== 'string' || sessionId === '' || commands === undefined) {
             throw new Error(t('dash.presentation.nosession'))
           }
@@ -2750,7 +2752,7 @@ window.__ModuleLoader__.load({
           mode: data.presentationMode ?? 'always',
           t,
           sessionId: sessionIdOf(props),
-          commands: rootCommands,
+          commandsOf: rootCommandsOf,
         }),
         h(ObjectiveSection, {
           objective: { root: objectiveRoot, nodes },
@@ -2792,10 +2794,11 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiConversation', 'sessions', 'remote.commands'],
+      inject: ['slots', 'locale', 'uiConversation', 'sessions'],
       apply(ctx) {
         rootSessions = ctx.sessions ?? (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined)
-        rootCommands = ctx.remote?.commands ?? (typeof ctx.get === 'function' ? ctx.get('remote')?.commands : undefined)
+        rootCommandsOf = () =>
+          typeof ctx.get === 'function' ? ctx.get('remote')?.commands : ctx.remote?.commands
         ctx.effect(
           () => ctx.locale.register(NS, { zh, en, ja }),
           'cognitive-dashboard: dictionaries',
