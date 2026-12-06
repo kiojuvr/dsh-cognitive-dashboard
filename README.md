@@ -35,9 +35,9 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 ## What appears after install
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
-- Five sections, top to bottom: presentation settings, the objective tree, the current task and the other open work, open findings, the recall block.
-- A **presentation card** at the end of each response that published one, with the directions and the send action. The tab holds the settings (mode, latest revision, request), not a second card.
-- The dashboard writes nothing: the presentation is the response's own tool call, folded from the session log. It adds no command rows to the conversation.
+- Five sections, top to bottom: the objective tree, the current task and the other open work, cognitive-frame settings, open findings, the recall block.
+- A **cognitive-frame card** at the end of each response that published one, with the directions and the send action. The tab holds the settings (mode, latest revision, request), not a second card.
+- The dashboard writes no ledger: the frame is part of the response text, folded from the session log. It adds no command rows to the conversation.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
 
@@ -99,19 +99,21 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### Order
 
-1. **Presentation settings** — the mode (every response / when needed / off), the latest revision and turn, and a request button. The card itself is in the chat.
-2. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
-3. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
+1. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
+2. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
+3. **Cognitive-frame settings** — the mode (on / off), the latest revision and turn, and a request button. The card itself is in the chat.
 4. **Open findings** — priority order, kind, age, status, staleness.
 5. **Recall block** — the text the model received, verbatim.
 
-### The presentation and its directions
+### The cognitive frame and its directions
 
-When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent ends it with a `cognitive-presentation` block: a small JSON object carrying the presentation. It belongs to that response: the block is part of the response text, the chat hides the raw block and draws the card after the final answer, and the tab shows the latest one. By default this happens on every response; see [Settings](#settings).
+In the UI the feature is called **認知フレーム** (cognitive frame); the block that carries it is still `cognitive-presentation`, because it presents the frame the response is operating in. The name follows the subject: the problem is the cognitive frame, not the formatting.
 
-The presentation states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. It also names the **criterion the response optimized for** — including the implicit one — and what the proposal would be under a different criterion, so the premise can be judged without reading the whole response. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send to chat** delivers your message to the main chat as your own turn.
+When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent ends it with a `cognitive-presentation` block: a small JSON object carrying the frame. It belongs to that response: the block is part of the response text, the chat hides the raw block and draws the card after the final answer. By default this happens on every response; see [Settings](#settings).
 
-The **Cognition** tab's presentation section is settings, not a second card: the mode (every response / when needed / off), the latest revision, and a request button. Changing the mode there applies to this workspace; the choice is stored in `.dsh/cognitive-dashboard/settings.json`. The cards stay in the chat, and the tab is not a history.
+The card states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. It also names the **criterion the response optimized for** — including the implicit one — and what the proposal would be under a different criterion, so the premise can be judged without reading the whole response. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send** delivers your message to the main chat as your own turn.
+
+The **Cognition** tab's cognitive-frame section is settings, not a second card: the mode (on / off), the latest revision, and a request button. Changing the mode there applies to this workspace; the choice is stored in `.dsh/cognitive-dashboard/settings.json`. The cards stay in the chat, and the tab is not a history.
 
 ### The objective tree
 

@@ -408,8 +408,8 @@ check(
 // card belongs to the response in the chat; the mode changes through the host
 // command so the setting and its display cannot disagree.
 check(
-  'the presentation section is settings',
-  text().includes('プレゼンテーション') &&
+  'the cognitive frame section is settings',
+  text().includes('認知フレーム') &&
     text().includes('ここはその設定です') &&
     !text().includes('プレゼンテーションの置き場所'),
 )
@@ -470,7 +470,7 @@ check(
 )
 const tailInputs = [...tailContainer.querySelectorAll('input[type="checkbox"]')]
 const tailSend = [...tailContainer.querySelectorAll('button')].find(
-  (button) => button.textContent === 'チャットへ送る',
+  (button) => button.textContent === '送信',
 )
 sent.length = 0
 await act(async () => {
@@ -556,7 +556,7 @@ await act(async () => {
   )
 })
 const requestButton = [...requestContainer.querySelectorAll('button')].find(
-  (button) => button.textContent === 'プレゼンテーションを依頼',
+  (button) => button.textContent === '依頼',
 )
 check('a missing presentation offers a request', requestButton !== undefined && requestButton.disabled === false)
 sent.length = 0
@@ -569,7 +569,7 @@ check(
 )
 check(
   'the request asks for this response presentation',
-  sent.length === 1 && sent[0].message.includes('この応答のプレゼンテーション'),
+  sent.length === 1 && sent[0].message.includes('この応答の認知フレーム'),
 )
 
 const dashboardNode = byLabel('dashboard')

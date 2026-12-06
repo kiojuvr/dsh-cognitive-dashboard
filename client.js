@@ -130,23 +130,23 @@ window.__ModuleLoader__.load({
       'dash.recall.definition':
         'The block the model hands a session, verbatim. The once-per-session bird’s-eye prompt (BIRDSEYE) is not included.',
       'dash.recall.empty': 'No recall block is recorded yet',
-      'dash.presentation': 'Presentation',
+      'dash.presentation': 'Cognitive frame',
       'dash.presentation.definition':
-        'The presentation of the latest response in this session. Each response keeps its own card in the chat.',
-      'dash.card.title': 'Presentation',
-      'dash.presentation.none': 'No presentation is published',
+        'The cognitive frame of the latest response in this session. Each response keeps its own card in the chat.',
+      'dash.card.title': 'Cognitive frame',
+      'dash.presentation.none': 'No cognitive frame is published',
       'dash.presentation.none.hint':
-        'The agent adds one to the end of a response. If it is missing, ask for it here.',
-      'dash.presentation.request': 'Request a presentation',
+        'The agent ends each response with one. If it is missing, ask for it here.',
+      'dash.presentation.request': 'Request',
       'dash.presentation.requesting': 'Requesting…',
       'dash.presentation.requested': 'Requested',
-      'dash.presentation.request.message': 'Please include a presentation for this response.',
+      'dash.presentation.request.message': 'Please include the cognitive frame for this response.',
       'dash.settings.definition': 'The card belongs to each response in the chat. These are its settings.',
       'dash.settings.mode': 'Mode',
       'dash.settings.on': 'Enabled',
       'dash.settings.on.hint': 'Every response ends with a card.',
       'dash.settings.off': 'Disabled',
-      'dash.settings.off.hint': 'No presentation block.',
+      'dash.settings.off.hint': 'No cognitive-frame block.',
       'dash.settings.saving': 'Saving…',
       'dash.settings.latest': 'latest: revision {revision} · turn {turn}',
       'dash.settings.none': 'none yet',
@@ -169,9 +169,9 @@ window.__ModuleLoader__.load({
       'dash.presentation.question': 'Your question or observation',
       'dash.presentation.question.placeholder':
         'Ask about an assumption, a different criterion, or the framing itself…',
-      'dash.presentation.send': 'Send to chat',
+      'dash.presentation.send': 'Send',
       'dash.presentation.sending': 'Sending…',
-      'dash.presentation.sent': 'Sent to the chat',
+      'dash.presentation.sent': 'Sent',
       'dash.presentation.failed': 'Could not send: {message}',
       'dash.presentation.nosession': 'This view is not attached to a session, so it cannot send.',
       'dash.suggestion.scope': 'scope',
@@ -272,21 +272,21 @@ window.__ModuleLoader__.load({
       'dash.recall': '召回块',
       'dash.recall.definition': 'model 交给会话的召回块原文。不含每个会话只添加一次的俯瞰提示（BIRDSEYE）。',
       'dash.recall.empty': '尚未记录召回块',
-      'dash.presentation': '陈述',
-      'dash.presentation.definition': '本会话最近一次回复的陈述。每次回复的卡片仍留在对话中。',
-      'dash.card.title': '陈述',
-      'dash.presentation.none': '尚未发布陈述',
-      'dash.presentation.none.hint': 'agent 会在回复末尾附上陈述。没有出现时，可以在这里请求。',
-      'dash.presentation.request': '请求陈述',
+      'dash.presentation': '认知框架',
+      'dash.presentation.definition': '本会话最近一次回复的认知框架。每次回复的卡片仍留在对话中。',
+      'dash.card.title': '认知框架',
+      'dash.presentation.none': '尚未发布认知框架',
+      'dash.presentation.none.hint': 'agent 会在每次回复末尾附上认知框架。没有出现时，可以在这里请求。',
+      'dash.presentation.request': '请求',
       'dash.presentation.requesting': '请求中…',
       'dash.presentation.requested': '已请求',
-      'dash.presentation.request.message': '请为这次回复给出陈述。',
+      'dash.presentation.request.message': '请给出这次回复的认知框架。',
       'dash.settings.definition': '卡片出现在对话中每次回复的末尾。这里是它的设置。',
       'dash.settings.mode': '模式',
       'dash.settings.on': '开启',
       'dash.settings.on.hint': '每次回复末尾给出卡片。',
       'dash.settings.off': '关闭',
-      'dash.settings.off.hint': '不附加陈述块。',
+      'dash.settings.off.hint': '不附加认知框架块。',
       'dash.settings.saving': '保存中…',
       'dash.settings.latest': '最新：第 {revision} 版 · 第 {turn} 轮',
       'dash.settings.none': '还没有',
@@ -307,9 +307,9 @@ window.__ModuleLoader__.load({
       'dash.presentation.directions.hint': '选择一个或多个，或写下自己的问题。消息会发送到主对话，agent 可以在讨论中回答。',
       'dash.presentation.question': '你的问题或观察',
       'dash.presentation.question.placeholder': '可以质疑前提、换一个评价标准，或质疑问题框架本身…',
-      'dash.presentation.send': '发送到对话',
+      'dash.presentation.send': '发送',
       'dash.presentation.sending': '发送中…',
-      'dash.presentation.sent': '已发送到对话',
+      'dash.presentation.sent': '已发送',
       'dash.presentation.failed': '发送失败：{message}',
       'dash.presentation.nosession': '此视图未绑定会话，无法发送。',
       'dash.suggestion.scope': '范围',
@@ -411,23 +411,23 @@ window.__ModuleLoader__.load({
       'dash.recall.definition':
         'model がセッションに渡す想起ブロックの原文。セッションごとに一度だけ添える俯瞰の促し（BIRDSEYE）は含まない。',
       'dash.recall.empty': '想起ブロックはまだ記録されていない',
-      'dash.presentation': 'プレゼンテーション',
+      'dash.presentation': '認知フレーム',
       'dash.presentation.definition':
-        'このセッションで最後に公開された応答のプレゼンテーション。応答ごとのカードはチャットに残ります。',
-      'dash.card.title': 'プレゼンテーション',
-      'dash.presentation.none': 'プレゼンテーションはまだ公開されていない',
+        'このセッションで最後に公開された応答の認知フレーム。応答ごとのカードはチャットに残ります。',
+      'dash.card.title': '認知フレーム',
+      'dash.presentation.none': '認知フレームはまだ公開されていない',
       'dash.presentation.none.hint':
-        'agent は応答の最後にプレゼンテーションを添えます。出てこないときは、ここから依頼できます。',
-      'dash.presentation.request': 'プレゼンテーションを依頼',
+        'agent は応答の最後に認知フレームを添えます。出てこないときは、ここから依頼できます。',
+      'dash.presentation.request': '依頼',
       'dash.presentation.requesting': '依頼中…',
       'dash.presentation.requested': '依頼しました',
-      'dash.presentation.request.message': 'この応答のプレゼンテーションを出してください。',
+      'dash.presentation.request.message': 'この応答の認知フレームを出してください。',
       'dash.settings.definition': 'カードはチャットの各応答の末尾に出ます。ここはその設定です。',
       'dash.settings.mode': 'モード',
       'dash.settings.on': '有効',
       'dash.settings.on.hint': '毎応答の末尾にカードを出します。',
       'dash.settings.off': '無効',
-      'dash.settings.off.hint': 'プレゼンテーションのブロックを付けません。',
+      'dash.settings.off.hint': '認知フレームのブロックを付けません。',
       'dash.settings.saving': '保存中…',
       'dash.settings.latest': '最新: 第{revision}版 · ターン{turn}',
       'dash.settings.none': 'まだありません',
@@ -449,9 +449,9 @@ window.__ModuleLoader__.load({
         '1つ以上を選ぶか、自分の問いを書いてください。メッセージはメインのチャットへ送られ、agent が議論の中で答えます。',
       'dash.presentation.question': 'あなたの問い・気づき',
       'dash.presentation.question.placeholder': '前提を疑う、別の評価基準を出す、問題の枠組み自体を問う…',
-      'dash.presentation.send': 'チャットへ送る',
+      'dash.presentation.send': '送信',
       'dash.presentation.sending': '送信中…',
-      'dash.presentation.sent': 'チャットへ送りました',
+      'dash.presentation.sent': '送信しました',
       'dash.presentation.failed': '送れませんでした: {message}',
       'dash.presentation.nosession': 'このビューはセッションに紐づいていないため送信できません。',
       'dash.suggestion.scope': '範囲',
@@ -790,6 +790,14 @@ window.__ModuleLoader__.load({
         lineHeight: '14px',
       },
       presentationBody: { display: 'flex', flexDirection: 'column', gap: '8px' },
+      // The fields use the card's horizontal space: two columns when the card
+      // is wide, one when it is not (auto-fit).
+      presentationFields: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: '8px 14px',
+        alignItems: 'start',
+      },
       presentationCompact: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 },
       presentationTextClamped: {
         display: '-webkit-box',
@@ -870,6 +878,17 @@ window.__ModuleLoader__.load({
         cursor: 'pointer',
         minWidth: 0,
       },
+      // The mode and the request button share one row: the setting is a single
+      // binary choice, so a vertical list would waste the tab's width.
+      settingsBar: {
+        display: 'flex',
+        gap: '12px',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+      },
+      settingsModes: { display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' },
+      settingsChoice: { display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' },
       suggestionBody: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
       suggestionHead: { display: 'flex', gap: '6px', alignItems: 'baseline', minWidth: 0 },
       suggestionText: {
@@ -1194,6 +1213,8 @@ window.__ModuleLoader__.load({
               turn: value.turn,
             })
 
+      const currentHint = modes.find(([id]) => id === current)?.[2]
+
       return h(
         'section',
         { style: styles.card, 'aria-labelledby': 'presentation-settings-heading' },
@@ -1206,34 +1227,29 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.presentationHint }, t('dash.settings.definition')),
         h(
           'div',
-          { style: styles.presentationBlock, role: 'radiogroup', 'aria-label': t('dash.settings.mode') },
-          h('div', { style: styles.presentationLabel }, t('dash.settings.mode')),
-          ...modes.map(([id, label, hint]) =>
-            h(
-              'label',
-              { key: id, style: styles.settingsRow },
-              h('input', {
-                type: 'radio',
-                name: 'presentation-mode',
-                checked: current === id,
-                disabled: saving,
-                onChange: () => {
-                  void change(id)
-                },
-                style: styles.suggestionCheck,
-              }),
+          { style: styles.settingsBar },
+          h(
+            'div',
+            { style: styles.settingsModes, role: 'radiogroup', 'aria-label': t('dash.settings.mode') },
+            h('span', { style: styles.presentationLabel }, t('dash.settings.mode')),
+            ...modes.map(([id, label]) =>
               h(
-                'span',
-                { style: styles.suggestionBody },
+                'label',
+                { key: id, style: styles.settingsChoice },
+                h('input', {
+                  type: 'radio',
+                  name: 'presentation-mode',
+                  checked: current === id,
+                  disabled: saving,
+                  onChange: () => {
+                    void change(id)
+                  },
+                  style: styles.suggestionCheck,
+                }),
                 h('span', { style: styles.suggestionText }, t(label)),
-                h('span', { style: styles.suggestionWhy }, t(hint)),
               ),
             ),
           ),
-        ),
-        h(
-          'div',
-          { style: styles.presentationFooter },
           h(
             'button',
             {
@@ -1246,10 +1262,11 @@ window.__ModuleLoader__.load({
             },
             t('dash.presentation.request'),
           ),
-          saving ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.settings.saving')) : null,
-          requested ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.requested')) : null,
-          error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
         ),
+        currentHint === undefined ? null : h('div', { style: styles.presentationHint }, t(currentHint)),
+        saving ? h('div', { style: styles.sendStatus, role: 'status' }, t('dash.settings.saving')) : null,
+        requested ? h('div', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.requested')) : null,
+        error !== '' ? h('div', { style: styles.sendError, role: 'alert' }, error) : null,
         h('div', { style: styles.presentationHint }, t('dash.settings.requestHint')),
       )
     }
@@ -1368,7 +1385,12 @@ window.__ModuleLoader__.load({
           ),
         )
       } else {
+        // Header lines, then the fields in a responsive grid (the card is wide
+        // in the chat, so a vertical stack wastes the horizontal space), then
+        // the controls that span the full width.
         const blocks = []
+        const fields = []
+        const controls = []
         blocks.push(
           h(
             'div',
@@ -1382,7 +1404,7 @@ window.__ModuleLoader__.load({
           ),
         )
         blocks.push(h('div', { key: 'title', style: styles.presentationTitle }, value.title))
-        blocks.push(
+        fields.push(
           h(PresentationBlock, { key: 'problem', label: t('dash.presentation.problem') }, [
             h(
               'p',
@@ -1398,21 +1420,21 @@ window.__ModuleLoader__.load({
           ]),
         )
         if (typeof value.criterion === 'string' && value.criterion !== '') {
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key: 'criterion', label: t('dash.presentation.criterion') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.criterion),
             ]),
           )
         }
         if (typeof value.proposal === 'string' && value.proposal !== '') {
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key: 'proposal', label: t('dash.presentation.proposal') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.proposal),
             ]),
           )
         }
         if (typeof value.underOtherCriterion === 'string' && value.underOtherCriterion !== '') {
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key: 'underOtherCriterion', label: t('dash.presentation.underOtherCriterion') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.underOtherCriterion),
             ]),
@@ -1425,13 +1447,13 @@ window.__ModuleLoader__.load({
         ]) {
           const items = Array.isArray(value[key]) ? value[key] : []
           if (items.length === 0) continue
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key, label: t(label) }, [h(PresentationTextList, { key: 'l', items })]),
           )
         }
         const evidence = Array.isArray(value.evidence) ? value.evidence : []
         if (evidence.length > 0) {
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key: 'evidence', label: t('dash.presentation.evidence') }, [
               h(
                 'ul',
@@ -1449,7 +1471,7 @@ window.__ModuleLoader__.load({
           )
         }
         if (typeof value.notes === 'string' && value.notes !== '') {
-          blocks.push(
+          fields.push(
             h(PresentationBlock, { key: 'notes', label: t('dash.presentation.notes') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.notes),
             ]),
@@ -1458,7 +1480,7 @@ window.__ModuleLoader__.load({
 
         const directionsId = `${uid}-directions`
         const questionId = `${uid}-question`
-        blocks.push(
+        controls.push(
           h(
             'div',
             { key: 'directions', style: styles.presentationBlock },
@@ -1537,7 +1559,13 @@ window.__ModuleLoader__.load({
             error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
           ),
         )
-        body = h('div', { style: styles.presentationBody }, blocks)
+        body = h(
+          'div',
+          { style: styles.presentationBody },
+          ...blocks,
+          fields.length > 0 ? h('div', { style: styles.presentationFields }, fields) : null,
+          ...controls,
+        )
       }
 
       return h(
@@ -2760,13 +2788,6 @@ window.__ModuleLoader__.load({
         'div',
         { ref: rootRef, style: styles.view },
         h('h1', { style: visuallyHidden }, t('dash.title')),
-        h(PresentationSettings, {
-          presentation: data.presentation,
-          mode: data.presentationMode ?? 'on',
-          t,
-          sessionId: sessionIdOf(props),
-          commandsOf: rootCommandsOf,
-        }),
         h(ObjectiveSection, {
           objective: { root: objectiveRoot, nodes },
           currentTask,
@@ -2781,6 +2802,13 @@ window.__ModuleLoader__.load({
           unlinkedTasks: data.unlinkedTasks,
           readState,
           t,
+        }),
+        h(PresentationSettings, {
+          presentation: data.presentation,
+          mode: data.presentationMode ?? 'on',
+          t,
+          sessionId: sessionIdOf(props),
+          commandsOf: rootCommandsOf,
         }),
         h(FindingsSection, { findings, readState, t }),
         h(RecallSection, { recall: data.recall, t }),
