@@ -21,6 +21,9 @@
  */
 export const PRESENTATION_FENCE = 'cognitive-presentation'
 
+/** The modes the workspace setting can take (D116). */
+export const PRESENTATION_MODES = ['always', 'auto', 'off']
+
 export const PRESENTATION_TOOL = 'presentation_publish'
 
 /**

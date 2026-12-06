@@ -16,14 +16,17 @@ is read-only: it does not judge the work or block progress.
 
 | Order | Section | Purpose |
 |---|---|---|
-| 1 | Latest presentation and directions | Shows the issue the latest response asks the human to judge, and lets the human pick a direction or write a question. |
+| 1 | Presentation settings | Chooses the mode, reports the latest revision, and requests one. The card itself is in the chat. |
 | 2 | Objective tree | Shows how components support objectives and which branch contains the current work. |
 | 3 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
 | 4 | Open findings | Lists findings by priority and shows their kind, age, and staleness. |
 | 5 | Recall block | Shows the text the model plugin supplies to the session, preserving indentation and line breaks. |
 
-The presentation comes first because it is the only part of the view that is
-waiting on the reader. Everything below it is context for the same decision.
+The presentation comes first because it is the one part of the view that changes
+the agent's behavior. The tab does not repeat the card: the card belongs to the
+response in the chat, and the tab holds the settings (mode, latest revision, and
+a request button). Showing the same card twice was the redundancy the human
+pointed out on 2026-12-06.
 
 The tab label is the visible title. A visually hidden `h1` preserves the
 heading for screen readers without repeating it on the page. The detail panel
@@ -32,30 +35,28 @@ keeps content clear of the floating composer.
 
 ## The presentation
 
-A presentation belongs to the response that published it. The call's arguments
-are the record: the chat draws the card after that response's final answer (the
-turn tail), and the tab folds the latest admitted call for the session. A tool
-row would sit inside the collapsed process group, where the card would not be
-seen, so the tail is the surface. That is also why there is no side file and no
-second history — the session log already holds every response, and the tab's
-copy is a projection of it.
+A presentation belongs to the response that contains it. The response text is
+the record: the chat draws the card after that response's final answer (the turn
+tail), and the tab holds the settings rather than a copy. A tool row would sit
+inside the collapsed process group, where the card would not be seen, so the tail
+is the surface. That is also why there is no side file and no second history —
+the session log already holds every response, and the card is a projection of it.
 
 The presentation is free text with optional sections — problem, proposal,
 assumptions, consequences, uncertainties, evidence, notes — rather than a fixed
 report template, because a rigid template would shape the question instead of
 describing it. Two to five directions follow. They are checkboxes, not prose:
 the reader can select several, add a question in their own words, and send the
-result to the main chat as their own message. The same picker appears in the
-chat card and in the tab, so the two surfaces cannot drift apart. The message is
-composed from the title and the selected direction texts verbatim, so nothing is
-paraphrased between the choice and the agent.
+result to the main chat as their own message. The message is composed from the
+title and the selected direction texts verbatim, so nothing is paraphrased
+between the choice and the agent.
 
 The directions are meant to differ in evaluation scope, evaluation criterion,
 or problem formulation. The interface cannot verify that difference, so it
 does not pretend to: it shows the agent's kind label when one is given and
-leaves the judgment to the reader. The one mechanical check is a warning in the
-tool result when every direction uses the same kind — a nudge to the agent
-before the human sees the list, not a gate.
+leaves the judgment to the reader. The one mechanical check is a warning when
+every direction uses the same kind — a nudge to the agent before the human sees
+the list, not a gate.
 
 A settled presentation stays visible with a `settled` label. It is history the
 reader may still want, not a decision that was taken automatically.
@@ -94,9 +95,10 @@ recorded before this format. Inherited events of a fork create no presentation.
 
 The instruction is shaped by `presentationMode`: `always` (the default) asks for
 the block on every response, `auto` only when the agent judges it worth the
-human's judgment, and `off` removes it. In `auto` and `off`, the tab's empty
-state offers a request button that sends an ordinary user message; there is no
-separate request API.
+human's judgment, and `off` removes it. The mode is a workspace setting changed
+from the tab through the host `/presentation` command; the default comes from
+the bundle config. The tab's request button sends an ordinary user message when
+a response has no presentation; there is no separate request API.
 
 `always` is the default because the directions are not only a reminder of the
 objective: they actively change the evaluation scope or axis for both readers.

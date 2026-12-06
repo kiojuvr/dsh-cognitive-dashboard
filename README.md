@@ -14,8 +14,8 @@ This tab is the human half of `dsh-cognitive-*`; the agent's half is the recall 
 
 ## What you get
 
-- Open one tab and see the latest presentation, the objective, the current task, and the other open work.
-- The presentation states the problem, proposal, assumptions, consequences, uncertainties, and evidence, and carries a few directions that differ in scope, criterion, or framing. Select one or more (or write your own question) and send them to the main chat — from the card in the chat or from the tab.
+- Open one tab and see the presentation settings, the objective, the current task, and the other open work.
+- The presentation states the problem, proposal, assumptions, consequences, uncertainties, and evidence, and carries a few directions that differ in scope, criterion, or framing. Select one or more (or write your own question) and send them to the main chat from the card at the end of the response.
 - The objective tree shows how the work decomposes, where the current path runs, how much was invested, and how much is accepted.
 - Open findings sit in the same view, in priority order.
 - The recall block shows the exact text the model receives: the agent's memory is not a black box.
@@ -35,8 +35,8 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 ## What appears after install
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
-- Five sections, top to bottom: the latest presentation, the objective tree, the current task and the other open work, open findings, the recall block.
-- A **presentation card** at the end of each response that published one. The card carries the same directions and send action as the tab.
+- Five sections, top to bottom: presentation settings, the objective tree, the current task and the other open work, open findings, the recall block.
+- A **presentation card** at the end of each response that published one, with the directions and the send action. The tab holds the settings (mode, latest revision, request), not a second card.
 - The dashboard writes nothing: the presentation is the response's own tool call, folded from the session log. It adds no command rows to the conversation.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
@@ -61,7 +61,7 @@ dsh plugin add @kioju/dsh-cognitive-model
 
 ## Settings
 
-The dashboard entry in the profile takes one option:
+The default comes from the dashboard entry in the profile; the Cognition tab changes it per workspace (stored in `.dsh/cognitive-dashboard/settings.json`).
 
 | `presentationMode` | Behavior |
 |---|---|
@@ -98,7 +98,7 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### Order
 
-1. **Presentation** — the problem the agent wants you to judge, its assumptions and uncertainties, and the directions you can pick.
+1. **Presentation settings** — the mode (every response / when needed / off), the latest revision and turn, and a request button. The card itself is in the chat.
 2. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
 3. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
 4. **Open findings** — priority order, kind, age, status, staleness.
@@ -110,7 +110,7 @@ When a response contains something worth understanding or judging — a decision
 
 The presentation states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send to chat** delivers your message to the main chat as your own turn.
 
-The **Cognition** tab shows the latest presentation of the session, with the same picker, so you can also deliberate there. The per-response cards stay in the chat; the tab is a single current view, not a history. Nothing is stored in a side file: the session log already holds each call, and the tab's copy is a projection of it.
+The **Cognition** tab's presentation section is settings, not a second card: the mode (every response / when needed / off), the latest revision, and a request button. Changing the mode there applies to this workspace; the choice is stored in `.dsh/cognitive-dashboard/settings.json`. The cards stay in the chat, and the tab is not a history.
 
 ### The objective tree
 

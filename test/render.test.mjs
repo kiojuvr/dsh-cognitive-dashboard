@@ -64,9 +64,20 @@ const plugin = captured.factory((name) => {
 // the scope-addressed Conversation service. The fake records the send instead of
 // starting a turn.
 const sent = []
+// D116: the tab's settings change the mode through the host command; the fake
+// records the command line instead of running it.
+const commands = []
 const ctx = {
   effect(fn) {
     fn()
+  },
+  remote: {
+    commands: {
+      async execute(sessionId, line, attachments) {
+        commands.push({ sessionId, line, attachments })
+        return { ok: true, value: { result: { kind: 'success', text: 'presentation: auto' } } }
+      },
+    },
   },
   locale: {
     register(_namespace, dictionaries) {
@@ -244,6 +255,7 @@ const RECALL_TEXT = [
 const projectOf = (key, dashboard) => dashboard
 const PRESENTATION = {
   revision: 2,
+  turn: 6,
   updatedAt: now,
   status: 'open',
   title: 'プレゼンテーションの置き場所',
@@ -264,6 +276,7 @@ const data = {
   workspace: 'C:/workspace',
   readState: { findings: 'ready', graph: 'ready', tree: 'graph', presentation: 'ready' },
   presentation: { state: 'ready', value: PRESENTATION },
+  presentationMode: 'always',
   objective: {
     root: nodes[0],
     nodes,
@@ -389,40 +402,31 @@ check(
     byLabel('objective').getAttribute('aria-level') === '1',
 )
 
-// D113: the presentation leads the view, its directions are controls, and the
-// selection is sent into this session's chat as the human's own message.
+// D116: the tab's presentation section is settings, not a second card. The
+// card belongs to the response in the chat; the mode changes through the host
+// command so the setting and its display cannot disagree.
 check(
-  'the presentation leads the view',
+  'the presentation section is settings',
   text().includes('プレゼンテーション') &&
-    text().includes('プレゼンテーションの置き場所') &&
-    text().includes('dashboard は読み取り専用で、置き場所がない。'),
+    text().includes('ここはその設定です') &&
+    !text().includes('プレゼンテーションの置き場所'),
 )
-check('the revision and the evidence are shown', text().includes('第 2 版') && text().includes('index.js'))
-const directionInputs = [...container.querySelectorAll('input[type="checkbox"]')]
-check('each direction is a checkbox', directionInputs.length === PRESENTATION.suggestions.length)
-const sendButton = [...container.querySelectorAll('button')].find(
-  (button) => button.textContent === 'チャットへ送る',
-)
-check('send is disabled before a choice', sendButton !== undefined && sendButton.disabled === true)
+check('the latest state is reported', text().includes('最新: 第2版 · ターン6'))
+const modeInputs = [...container.querySelectorAll('input[type="radio"]')]
+check('the mode has three choices', modeInputs.length === 3)
+const alwaysInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('毎応答'))
+check('the current mode is selected', alwaysInput?.checked === true)
+const autoInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('必要なとき'))
+commands.length = 0
 await act(async () => {
-  Simulate.change(directionInputs[0], { target: { checked: true } })
-})
-check('selecting a direction enables send', sendButton.disabled === false)
-await act(async () => {
-  Simulate.click(sendButton)
+  Simulate.change(autoInput, { target: { checked: true } })
 })
 check(
-  'the message goes to this session',
-  sent.length === 1 && sent[0].sessionId === 'session-live',
+  'changing the mode runs the host command',
+  commands.length === 1 &&
+    commands[0].line === '/presentation auto' &&
+    commands[0].sessionId === 'session-live',
 )
-check(
-  'the message carries the title and the chosen direction verbatim',
-  sent.length === 1 &&
-    sent[0].message.includes('プレゼンテーションの置き場所') &&
-    sent[0].message.includes('- graph のノードにすべきでは？'),
-)
-check('send reports success', text().includes('チャットへ送りました'))
-check('the selection is cleared after sending', directionInputs[0].checked === false)
 
 // D114: each response's presentation is a turn tail — drawn after the final
 // answer, where the chat flow shows it (a tool row would sit inside the
@@ -701,8 +705,8 @@ check(
   emptyContainer.textContent.includes('未記録') && !emptyContainer.textContent.includes('✓'),
 )
 check(
-  'a missing presentation is not drawn as one',
-  emptyContainer.textContent.includes('プレゼンテーションはまだ公開されていない') &&
+  'a missing presentation is not drawn as a card',
+  emptyContainer.textContent.includes('まだありません') &&
     emptyContainer.querySelectorAll('input[type="checkbox"]').length === 0,
 )
 

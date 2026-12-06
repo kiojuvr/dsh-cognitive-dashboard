@@ -34,6 +34,9 @@ window.__ModuleLoader__.load({
     // is scope-addressed, so the view needs the session's own scope before it
     // can queue a message into that session's chat.
     let rootSessions
+    // The client command service, captured at apply. The settings section runs
+    // the host `/presentation` command through it (D116).
+    let rootCommands
 
     const en = {
       'view.dashboard': 'Cognition',
@@ -137,6 +140,18 @@ window.__ModuleLoader__.load({
       'dash.presentation.requesting': 'Requesting…',
       'dash.presentation.requested': 'Requested',
       'dash.presentation.request.message': 'Please include a presentation for this response.',
+      'dash.settings.definition': 'The card belongs to each response in the chat. These are its settings.',
+      'dash.settings.mode': 'Mode',
+      'dash.settings.always': 'Every response',
+      'dash.settings.always.hint': 'End every response with a card.',
+      'dash.settings.auto': 'When needed',
+      'dash.settings.auto.hint': 'Only when the agent judges the response worth your judgment.',
+      'dash.settings.off': 'Off',
+      'dash.settings.off.hint': 'No presentation block.',
+      'dash.settings.saving': 'Saving…',
+      'dash.settings.latest': 'latest: revision {revision} · turn {turn}',
+      'dash.settings.none': 'none yet',
+      'dash.settings.requestHint': 'If the current response has none, request one here.',
       'dash.presentation.revision': 'rev {n}',
       'dash.presentation.settled': 'settled',
       'dash.presentation.problem': 'Problem',
@@ -265,6 +280,18 @@ window.__ModuleLoader__.load({
       'dash.presentation.requesting': '请求中…',
       'dash.presentation.requested': '已请求',
       'dash.presentation.request.message': '请为这次回复给出陈述。',
+      'dash.settings.definition': '卡片出现在对话中每次回复的末尾。这里是它的设置。',
+      'dash.settings.mode': '模式',
+      'dash.settings.always': '每次回复',
+      'dash.settings.always.hint': '在每次回复末尾给出卡片。',
+      'dash.settings.auto': '需要时',
+      'dash.settings.auto.hint': '仅当 agent 判断值得你判断时。',
+      'dash.settings.off': '关闭',
+      'dash.settings.off.hint': '不附加陈述块。',
+      'dash.settings.saving': '保存中…',
+      'dash.settings.latest': '最新：第 {revision} 版 · 第 {turn} 轮',
+      'dash.settings.none': '还没有',
+      'dash.settings.requestHint': '当前回复没有时，可以在这里请求。',
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '已结',
       'dash.presentation.problem': '问题',
@@ -394,6 +421,18 @@ window.__ModuleLoader__.load({
       'dash.presentation.requesting': '依頼中…',
       'dash.presentation.requested': '依頼しました',
       'dash.presentation.request.message': 'この応答のプレゼンテーションを出してください。',
+      'dash.settings.definition': 'カードはチャットの各応答の末尾に出ます。ここはその設定です。',
+      'dash.settings.mode': 'モード',
+      'dash.settings.always': '毎応答',
+      'dash.settings.always.hint': 'すべての応答の末尾にカードを出します。',
+      'dash.settings.auto': '必要なとき',
+      'dash.settings.auto.hint': 'agent が判断に値すると判断したときだけ。',
+      'dash.settings.off': '出さない',
+      'dash.settings.off.hint': 'プレゼンテーションのブロックを付けません。',
+      'dash.settings.saving': '保存中…',
+      'dash.settings.latest': '最新: 第{revision}版 · ターン{turn}',
+      'dash.settings.none': 'まだありません',
+      'dash.settings.requestHint': 'いまの応答に無いときは、ここから依頼できます。',
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '決着',
       'dash.presentation.problem': '問題',
@@ -822,6 +861,14 @@ window.__ModuleLoader__.load({
         background: TONE_BG.business,
       },
       suggestionCheck: { flex: 'none', marginTop: '2px', accentColor: T.business },
+      settingsRow: {
+        display: 'flex',
+        gap: '8px',
+        alignItems: 'flex-start',
+        padding: '4px 0',
+        cursor: 'pointer',
+        minWidth: 0,
+      },
       suggestionBody: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
       suggestionHead: { display: 'flex', gap: '6px', alignItems: 'baseline', minWidth: 0 },
       suggestionText: {
@@ -1053,6 +1100,156 @@ window.__ModuleLoader__.load({
         'ul',
         { style: styles.presentationList },
         items.map((item, index) => h('li', { key: `${index}`, style: styles.presentationItem }, item)),
+      )
+    }
+
+    /**
+     * The tab's presentation section is settings, not a second card (D116).
+     *
+     * The card belongs to the response in the chat. Here the human chooses the
+     * mode, requests a presentation when one is missing, and sees the latest
+     * state. The mode is changed through the host `/presentation` command, so
+     * the setting and its display cannot disagree.
+     */
+    function PresentationSettings({ presentation, mode, t, sessionId, commands }) {
+      const [current, setCurrent] = React.useState(mode)
+      const [saving, setSaving] = React.useState(false)
+      const [requested, setRequested] = React.useState(false)
+      const [error, setError] = React.useState('')
+
+      React.useEffect(() => {
+        setCurrent(mode)
+      }, [mode])
+
+      const value = presentation !== null && typeof presentation === 'object' ? presentation.value : undefined
+
+      const change = async (next) => {
+        if (saving || next === current) return
+        const previous = current
+        setCurrent(next)
+        setSaving(true)
+        setError('')
+        try {
+          if (typeof sessionId !== 'string' || sessionId === '' || commands === undefined) {
+            throw new Error(t('dash.presentation.nosession'))
+          }
+          const result = await commands.execute(sessionId, `/presentation ${next}`, [])
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            throw new Error(result?.error?.message ?? 'command failed')
+          }
+          if (result.value === undefined) throw new Error('unknown or malformed command')
+          if (result.value.result?.kind === 'error') throw new Error(result.value.result.text ?? 'command failed')
+        } catch (cause) {
+          setCurrent(previous)
+          const message = cause instanceof Error ? cause.message : String(cause)
+          setError(
+            message === t('dash.presentation.nosession')
+              ? message
+              : phrase(t, 'dash.presentation.failed', { message }),
+          )
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const request = async () => {
+        if (saving) return
+        setSaving(true)
+        setError('')
+        setRequested(false)
+        try {
+          if (typeof sessionId !== 'string' || sessionId === '' || rootSessions === undefined) {
+            throw new Error(t('dash.presentation.nosession'))
+          }
+          const scope = rootSessions.scope(sessionId)
+          const conversation = scope === undefined ? undefined : scope.get('conversation')
+          if (conversation === null || conversation === undefined || typeof conversation.send !== 'function') {
+            throw new Error(t('dash.presentation.nosession'))
+          }
+          await conversation.send(t('dash.presentation.request.message'))
+          setRequested(true)
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : String(cause)
+          setError(
+            message === t('dash.presentation.nosession')
+              ? message
+              : phrase(t, 'dash.presentation.failed', { message }),
+          )
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      const modes = [
+        ['always', 'dash.settings.always', 'dash.settings.always.hint'],
+        ['auto', 'dash.settings.auto', 'dash.settings.auto.hint'],
+        ['off', 'dash.settings.off', 'dash.settings.off.hint'],
+      ]
+      const latest =
+        value === undefined || value === null
+          ? t('dash.settings.none')
+          : phrase(t, 'dash.settings.latest', {
+              revision: value.revision,
+              turn: value.turn,
+            })
+
+      return h(
+        'section',
+        { style: styles.card, 'aria-labelledby': 'presentation-settings-heading' },
+        h(
+          'div',
+          { style: styles.sectionHead },
+          h('h2', { id: 'presentation-settings-heading', style: styles.sectionTitle }, t('dash.presentation')),
+          h('span', { style: styles.sectionCount }, latest),
+        ),
+        h('div', { style: styles.presentationHint }, t('dash.settings.definition')),
+        h(
+          'div',
+          { style: styles.presentationBlock, role: 'radiogroup', 'aria-label': t('dash.settings.mode') },
+          h('div', { style: styles.presentationLabel }, t('dash.settings.mode')),
+          ...modes.map(([id, label, hint]) =>
+            h(
+              'label',
+              { key: id, style: styles.settingsRow },
+              h('input', {
+                type: 'radio',
+                name: 'presentation-mode',
+                checked: current === id,
+                disabled: saving,
+                onChange: () => {
+                  void change(id)
+                },
+                style: styles.suggestionCheck,
+              }),
+              h(
+                'span',
+                { style: styles.suggestionBody },
+                h('span', { style: styles.suggestionText }, t(label)),
+                h('span', { style: styles.suggestionWhy }, t(hint)),
+              ),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { style: styles.presentationFooter },
+          h(
+            'button',
+            {
+              type: 'button',
+              onClick: request,
+              disabled: saving,
+              style: saving
+                ? { ...styles.sendButton, ...styles.sendButtonDisabled }
+                : styles.sendButton,
+            },
+            t('dash.presentation.request'),
+          ),
+          saving ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.settings.saving')) : null,
+          requested ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.requested')) : null,
+          error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
+        ),
+        h('div', { style: styles.presentationHint }, t('dash.settings.requestHint')),
       )
     }
 
@@ -2548,12 +2745,12 @@ window.__ModuleLoader__.load({
         'div',
         { ref: rootRef, style: styles.view },
         h('h1', { style: visuallyHidden }, t('dash.title')),
-        h(PresentationSection, {
+        h(PresentationSettings, {
           presentation: data.presentation,
-          readState,
+          mode: data.presentationMode ?? 'always',
           t,
-          sessions: rootSessions,
           sessionId: sessionIdOf(props),
+          commands: rootCommands,
         }),
         h(ObjectiveSection, {
           objective: { root: objectiveRoot, nodes },
@@ -2575,7 +2772,7 @@ window.__ModuleLoader__.load({
         h(
           'p',
           { style: visuallyHidden },
-          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0} · ${t('dash.presentation')} ${data.presentation?.value?.title ?? t('dash.notRecorded')}`,
+          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0} · ${t('dash.presentation')} ${data.presentationMode ?? 'always'}`,
         ),
       )
     }
@@ -2595,9 +2792,10 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiConversation', 'sessions'],
+      inject: ['slots', 'locale', 'uiConversation', 'sessions', 'remote.commands'],
       apply(ctx) {
         rootSessions = ctx.sessions ?? (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined)
+        rootCommands = ctx.remote?.commands ?? (typeof ctx.get === 'function' ? ctx.get('remote')?.commands : undefined)
         ctx.effect(
           () => ctx.locale.register(NS, { zh, en, ja }),
           'cognitive-dashboard: dictionaries',

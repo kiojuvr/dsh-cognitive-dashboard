@@ -22,19 +22,21 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { findProjectRoot } from '@kioju/dsh-cognitive-core'
+import { createDirectoryResolver, findProjectRoot } from '@kioju/dsh-cognitive-core'
 import {
+  PRESENTATION_MODES,
   emptyPresentationState,
   foldPresentation,
-  presentationInstruction,
   presentationView,
 } from './presentation.js'
+import {
+  createModeCache,
+  registerPresentationCommand,
+  registerPresentationPrompt,
+} from './settings.js'
 
 export const name = 'cognitive-dashboard'
 export const inject = ['sessionProjections', 'systemPrompt']
-
-/** How the presentation block is requested of the model (D115). */
-export const PRESENTATION_MODES = ['always', 'auto', 'off']
 
 /**
  * Standard Schema validator for the bundle config; Cordis calls
@@ -563,7 +565,7 @@ function presentationMapOf(presentationState) {
   return map
 }
 
-function snapshot(root, modelOf, presentationState) {
+function snapshot(root, modelOf, presentationState, presentationMode = 'always') {
   const generatedAt = new Date().toISOString()
   // The presentation is this session's own latest response artifact (D114).
   // It is folded from the session log, so there is no file to read and no
@@ -587,6 +589,7 @@ function snapshot(root, modelOf, presentationState) {
       recall: { state: 'missing' },
       presentation,
       presentations,
+      presentationMode,
     }
   }
 
@@ -656,6 +659,7 @@ function snapshot(root, modelOf, presentationState) {
     recall,
     presentation,
     presentations,
+    presentationMode,
   }
 }
 
@@ -664,19 +668,20 @@ export async function apply(ctx, rawConfig) {
   // service is looked up per read, not captured at apply time.
   const modelOf = () => (typeof ctx.get === 'function' ? ctx.get('cognitiveGraph') : undefined)
   // The presentation is part of the response text, so this plugin registers no
-  // tool (D115); the instruction's mode is the only knob.
-  const mode =
+  // tool (D115); the mode is a workspace setting changed from the tab (D116).
+  const defaultMode =
     rawConfig !== null && typeof rawConfig === 'object' && PRESENTATION_MODES.includes(rawConfig.presentationMode)
       ? rawConfig.presentationMode
       : 'always'
-  ctx.systemPrompt.section({
-    name: 'cognitive-dashboard:presentation',
-    order: 902,
-    text: presentationInstruction(mode),
-  })
+  const directoryOf = createDirectoryResolver(() =>
+    typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined,
+  )
+  const modeCache = createModeCache(defaultMode)
+  registerPresentationPrompt(ctx, directoryOf, modeCache)
+  registerPresentationCommand(ctx, directoryOf, modeCache)
   const definition = {
     key: 'dashboard',
-    stateVersion: 7,
+    stateVersion: 8,
     stateSchema: passthrough,
     init: (header, inheritedEventCount) => ({
       root:
@@ -700,7 +705,7 @@ export async function apply(ctx, rawConfig) {
     },
     wire: {
       viewSchema: passthrough,
-      view: (state) => snapshot(state.root, modelOf, state.presentation),
+      view: (state) => snapshot(state.root, modelOf, state.presentation, modeCache.get(state.root)),
     },
   }
   await ctx.sessionProjections.register(definition)

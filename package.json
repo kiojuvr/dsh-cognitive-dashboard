@@ -1,6 +1,6 @@
 {
   "name": "@kioju/dsh-cognitive-dashboard",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "description": "A user-facing dashboard for the cognitive layer: each response's presentation, the objective tree, the current task, findings, and the recall block a session starts from.",
   "type": "module",
   "main": "index.js",
@@ -14,6 +14,7 @@
   "files": [
     "index.js",
     "presentation.js",
+    "settings.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

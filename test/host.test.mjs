@@ -12,6 +12,7 @@ import test from 'node:test'
 
 import { apply, Config } from '../index.js'
 import { extractPresentationBlock, presentationInstruction } from '../presentation.js'
+import { createModeCache } from '../settings.js'
 
 function workspace() {
   const dir = mkdtempSync(path.join(tmpdir(), 'cd-host-'))
@@ -20,7 +21,7 @@ function workspace() {
 }
 
 function fakeHost(service) {
-  const host = { definition: null, tools: [], sections: [] }
+  const host = { definition: null, tools: [], sections: [], contexts: [] }
   host.ctx = {
     sessionProjections: {
       register(definition) {
@@ -39,6 +40,13 @@ function fakeHost(service) {
         host.sections.push(section)
         return () => {}
       },
+      context(context) {
+        host.contexts.push(context)
+        return () => {}
+      },
+    },
+    on() {
+      return () => {}
     },
     get(name) {
       return name === 'cognitiveGraph' ? service : undefined
@@ -459,18 +467,29 @@ test('the parser refuses a block with fewer than two directions', () => {
 
 test('the instruction follows the configured mode', async () => {
   const always = await hostWith(undefined)
-  const alwaysSection = always.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
-  assert.match(alwaysSection.text, /End every response/)
-  assert.match(alwaysSection.text, /evaluation scope or axis/)
+  const alwaysContext = always.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
+  assert.match(alwaysContext.text({}), /End every response/)
+  assert.match(alwaysContext.text({}), /evaluation scope or axis/)
 
   const auto = await hostWith(undefined, { presentationMode: 'auto' })
-  const autoSection = auto.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
-  assert.match(autoSection.text, /When a response contains something/)
+  const autoContext = auto.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
+  assert.match(autoContext.text({}), /When a response contains something/)
 
   const off = await hostWith(undefined, { presentationMode: 'off' })
-  const offSection = off.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
-  assert.match(offSection.text, /Do not include/)
+  const offContext = off.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
+  assert.match(offContext.text({}), /Do not include/)
   assert.match(presentationInstruction('off'), /Do not include/)
+})
+
+test('the mode setting persists in the workspace', async () => {
+  const cwd = workspace()
+  const cache = createModeCache('always')
+  assert.equal(cache.get(cwd), 'always')
+  await cache.save(cwd, 'auto')
+  assert.equal(cache.get(cwd), 'auto')
+  // A fresh cache reads the file rather than the bundle default.
+  const fresh = createModeCache('always')
+  assert.equal(fresh.get(cwd), 'auto')
 })
 
 test('the config rejects an unknown mode', () => {
