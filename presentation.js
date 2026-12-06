@@ -357,7 +357,8 @@ export function presentationInstruction(mode = 'always') {
   return [
     when,
     'It is part of the response, not a separate tool call: one fenced `cognitive-presentation` block holding a single JSON object.',
-    'Required: title, problem, and two to five suggestions that differ in scope, criterion, or problem formulation. Optional: proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
+    'Aim the directions at changing the evaluation scope or axis — for the human and for you — rather than reinforcing the current objective; that is why the presentation is always on.',
+    'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
     'Example:',
     '```cognitive-presentation',
     '{"title":"Short name","problem":"What the human is asked to judge","proposal":"The direction, and why","assumptions":["A premise the human can challenge"],"consequences":["What follows if taken"],"uncertainties":["What is unknown"],"evidence":[{"kind":"file","ref":"path"}],"suggestions":[{"text":"Should the scope be wider?","kind":"scope"},{"text":"Is another criterion better?","kind":"criterion"}]}',

@@ -71,6 +71,8 @@ The dashboard entry in the profile takes one option:
 
 The block is part of the response text, so it costs no extra tool call; `always` adds the presentation's own length to each response, nothing more. The chat hides the raw block with a fence layer and draws the card in its place.
 
+`always` is the default because the directions are meant to change the evaluation scope or axis for both the human and the agent, not merely restate the objective.
+
 ## First five minutes: "No objective is recorded yet"
 
 A fresh workspace opens on **No objective is recorded yet** (Japanese: 目的がまだ記録されていません). This is the designed empty state, not a failure. The dashboard does not infer an objective from the conversation; it shows what the agent recorded in the graph. Until the first `graph_write`, there is nothing to draw.

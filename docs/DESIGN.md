@@ -98,6 +98,12 @@ human's judgment, and `off` removes it. In `auto` and `off`, the tab's empty
 state offers a request button that sends an ordinary user message; there is no
 separate request API.
 
+`always` is the default because the directions are not only a reminder of the
+objective: they actively change the evaluation scope or axis for both readers.
+The model that writes them is exposed to alternatives, and the human gets a
+prompt to change the criterion instead of continuing the current line. That is
+the hypothesis behind the frequency, not a measured guarantee.
+
 The view distinguishes unrecorded data, unreadable data, and an unavailable
 model plugin. An unrecorded task list does not imply that no work remains.
 If some Git history cannot be read, the dashboard reports the available count

@@ -461,6 +461,7 @@ test('the instruction follows the configured mode', async () => {
   const always = await hostWith(undefined)
   const alwaysSection = always.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
   assert.match(alwaysSection.text, /End every response/)
+  assert.match(alwaysSection.text, /evaluation scope or axis/)
 
   const auto = await hostWith(undefined, { presentationMode: 'auto' })
   const autoSection = auto.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
