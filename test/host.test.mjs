@@ -470,15 +470,16 @@ test('the parser refuses a block with fewer than two directions', () => {
 })
 
 test('the instruction follows the configured mode', async () => {
-  const always = await hostWith(undefined)
-  const alwaysContext = always.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
-  assert.match(alwaysContext.text({}), /End every response/)
-  assert.match(alwaysContext.text({}), /evaluation scope or axis/)
-  assert.match(alwaysContext.text({}), /underOtherCriterion/)
+  const on = await hostWith(undefined)
+  const onContext = on.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
+  assert.match(onContext.text({}), /End every response/)
+  assert.match(onContext.text({}), /evaluation scope or axis/)
+  assert.match(onContext.text({}), /underOtherCriterion/)
 
+  // The old names are accepted and normalized to on (D117).
   const auto = await hostWith(undefined, { presentationMode: 'auto' })
   const autoContext = auto.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
-  assert.match(autoContext.text({}), /When a response contains something/)
+  assert.match(autoContext.text({}), /End every response/)
 
   const off = await hostWith(undefined, { presentationMode: 'off' })
   const offContext = off.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
@@ -488,20 +489,23 @@ test('the instruction follows the configured mode', async () => {
 
 test('the mode setting persists in the workspace', async () => {
   const cwd = workspace()
-  const cache = createModeCache('always')
-  assert.equal(cache.get(cwd), 'always')
-  await cache.save(cwd, 'auto')
-  assert.equal(cache.get(cwd), 'auto')
+  const cache = createModeCache('on')
+  assert.equal(cache.get(cwd), 'on')
+  await cache.save(cwd, 'off')
+  assert.equal(cache.get(cwd), 'off')
   // A fresh cache reads the file rather than the bundle default.
-  const fresh = createModeCache('always')
-  assert.equal(fresh.get(cwd), 'auto')
+  const fresh = createModeCache('on')
+  assert.equal(fresh.get(cwd), 'off')
 })
 
 test('the config rejects an unknown mode', () => {
   const bad = Config['~standard'].validate({ presentationMode: 'sometimes' })
   assert.ok(Array.isArray(bad.issues))
-  const good = Config['~standard'].validate({ presentationMode: 'auto' })
-  assert.equal(good.value.presentationMode, 'auto')
+  // The old names are accepted and normalized to on (D117).
+  const legacy = Config['~standard'].validate({ presentationMode: 'auto' })
+  assert.equal(legacy.value.presentationMode, 'on')
+  const good = Config['~standard'].validate({ presentationMode: 'off' })
+  assert.equal(good.value.presentationMode, 'off')
   const empty = Config['~standard'].validate(undefined)
-  assert.equal(empty.value.presentationMode, 'always')
+  assert.equal(empty.value.presentationMode, 'on')
 })

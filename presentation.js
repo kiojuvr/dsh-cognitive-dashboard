@@ -21,8 +21,27 @@
  */
 export const PRESENTATION_FENCE = 'cognitive-presentation'
 
-/** The modes the workspace setting can take (D116). */
-export const PRESENTATION_MODES = ['always', 'auto', 'off']
+/**
+ * The modes the workspace setting can take (D117).
+ *
+ * There is no "when needed": deciding that a response deserves the review is
+ * itself a judgment made inside the cognitive frame that may be drifting, so
+ * the agent cannot reliably make it. The human decides only whether the review
+ * exists, not when it fires.
+ */
+export const PRESENTATION_MODES = ['on', 'off']
+
+/**
+ * Normalize a stored or configured mode. `always` was the old name for `on`;
+ * `auto` was the unrealizable judgment and is treated as `on` (the safer
+ * default: the review exists). Anything else is undefined.
+ */
+export function normalizePresentationMode(value) {
+  if (value === 'off') return 'off'
+  if (value === 'on' || value === 'always' || value === 'auto') return 'on'
+  if (value === undefined || value === null) return 'on'
+  return undefined
+}
 
 export const PRESENTATION_TOOL = 'presentation_publish'
 
@@ -353,23 +372,20 @@ export function presentationView(latest) {
 }
 
 /**
- * The presentation instruction, shaped by the configured mode (D115).
+ * The presentation instruction, shaped by the configured mode (D115/D117).
  *
- * `always` is the default: every response ends with the block, because the
+ * `on` is the default: every response ends with the block, because the
  * presentation is part of the response rather than an extra call the agent may
- * skip. `auto` keeps it for responses that deserve judgment; `off` removes it.
+ * skip. There is no "when needed": the agent cannot tell which responses would
+ * benefit, since that judgment is made inside the same frame. `off` removes it.
  * The format is one JSON object inside a `cognitive-presentation` fence.
  */
-export function presentationInstruction(mode = 'always') {
-  if (mode === 'off') {
+export function presentationInstruction(mode = 'on') {
+  if (normalizePresentationMode(mode) === 'off') {
     return 'Do not include a cognitive-presentation block in your responses.'
   }
-  const when =
-    mode === 'auto'
-      ? 'When a response contains something the human should understand or judge — a decision, an assumption, a change of framing, a non-obvious consequence — end it with the block below.'
-      : "End every response with the block below, so the human can read the response's presentation at a glance."
   return [
-    when,
+    "End every response with the block below, so the human can read the response's presentation at a glance.",
     'It is part of the response, not a separate tool call: one fenced `cognitive-presentation` block holding a single JSON object.',
     'Aim the directions at changing the evaluation scope or axis — for the human and for you — rather than reinforcing the current objective; that is why the presentation is always on.',
     'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: criterion, underOtherCriterion, proposal, assumptions, consequences, uncertainties, evidence, status, notes.',

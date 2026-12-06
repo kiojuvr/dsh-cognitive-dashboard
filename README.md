@@ -65,13 +65,14 @@ The default comes from the dashboard entry in the profile; the Cognition tab cha
 
 | `presentationMode` | Behavior |
 |---|---|
-| `always` (default) | Every response ends with a presentation block, and its card follows the answer. |
-| `auto` | The agent adds one only when it judges the response worth your judgment. The Cognition tab offers **Request a presentation** when none is there. |
+| `on` (default) | Every response ends with a presentation block, and its card follows the answer. |
 | `off` | No presentation block. |
 
-The block is part of the response text, so it costs no extra tool call; `always` adds the presentation's own length to each response, nothing more. The chat hides the raw block with a fence layer and draws the card in its place.
+There is no "when needed": deciding that a response deserves the review is itself a judgment made inside the cognitive frame that may be drifting, so the agent cannot reliably make it. The human decides only whether the review exists, not when it fires.
 
-`always` is the default because the directions are meant to change the evaluation scope or axis for both the human and the agent, not merely restate the objective.
+The block is part of the response text, so it costs no extra tool call; `on` adds the presentation's own length to each response, nothing more. The chat hides the raw block with a fence layer and draws the card in its place.
+
+`on` is the default because the directions are meant to change the evaluation scope or axis for both the human and the agent, not merely restate the objective.
 
 ## First five minutes: "No objective is recorded yet"
 

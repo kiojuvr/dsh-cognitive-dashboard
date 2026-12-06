@@ -278,7 +278,7 @@ const data = {
   workspace: 'C:/workspace',
   readState: { findings: 'ready', graph: 'ready', tree: 'graph', presentation: 'ready' },
   presentation: { state: 'ready', value: PRESENTATION },
-  presentationMode: 'always',
+  presentationMode: 'on',
   objective: {
     root: nodes[0],
     nodes,
@@ -415,18 +415,18 @@ check(
 )
 check('the latest state is reported', text().includes('最新: 第2版 · ターン6'))
 const modeInputs = [...container.querySelectorAll('input[type="radio"]')]
-check('the mode has three choices', modeInputs.length === 3)
-const alwaysInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('毎応答'))
-check('the current mode is selected', alwaysInput?.checked === true)
-const autoInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('必要なとき'))
+check('the mode has two choices', modeInputs.length === 2)
+const onInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('有効'))
+check('the current mode is selected', onInput?.checked === true)
+const offInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('無効'))
 commands.length = 0
 await act(async () => {
-  Simulate.change(autoInput, { target: { checked: true } })
+  Simulate.change(offInput, { target: { checked: true } })
 })
 check(
   'changing the mode runs the host command',
   commands.length === 1 &&
-    commands[0].line === '/presentation auto' &&
+    commands[0].line === '/presentation off' &&
     commands[0].sessionId === 'session-live',
 )
 

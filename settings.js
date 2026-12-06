@@ -6,7 +6,7 @@
  * reads it per assembly. The value lives in
  * `<projectRoot>/.dsh/cognitive-dashboard/settings.json`, written atomically by
  * the command and read lazily before each prompt. A workspace without the file
- * uses the bundle config's mode (default `always`).
+ * uses the bundle config's mode (default `on`).
  *
  * The mode only shapes the instruction; the projection always folds whatever
  * blocks are present, so switching to `off` hides nothing that was already
@@ -15,11 +15,15 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { JsonStore, findProjectRoot } from '@kioju/dsh-cognitive-core'
-import { PRESENTATION_MODES, presentationInstruction } from './presentation.js'
+import {
+  PRESENTATION_MODES,
+  normalizePresentationMode,
+  presentationInstruction,
+} from './presentation.js'
 
 export const SETTINGS_FILE = '.dsh/cognitive-dashboard/settings.json'
 const SCHEMA_VERSION = 1
-const DEFAULT_MODE = 'always'
+const DEFAULT_MODE = 'on'
 
 export function isPresentationMode(value) {
   return PRESENTATION_MODES.includes(value)
@@ -50,14 +54,14 @@ function storeFor(root, defaultMode) {
  */
 export function createModeCache(defaultMode = DEFAULT_MODE) {
   const modes = new Map()
-  const fallback = isPresentationMode(defaultMode) ? defaultMode : DEFAULT_MODE
+  const fallback = normalizePresentationMode(defaultMode) ?? DEFAULT_MODE
   const read = (root) => {
     if (root === undefined) return fallback
     const cached = modes.get(root)
     if (cached !== undefined) return cached
     try {
       const document = JSON.parse(readFileSync(path.join(root, SETTINGS_FILE), 'utf8'))
-      const mode = isPresentationMode(document.presentationMode) ? document.presentationMode : fallback
+      const mode = normalizePresentationMode(document.presentationMode) ?? fallback
       modes.set(root, mode)
       return mode
     } catch {
@@ -89,11 +93,12 @@ export function rootOf(directoryOf, agent) {
 }
 
 /**
- * `/presentation [always | auto | off]`.
+ * `/presentation [on | off]`.
  *
  * The command is the UI's one host entry point: the tab calls it through
  * `remote.commands.execute`, so the setting and its display cannot disagree.
- * `status` (or no argument) reports the current mode without writing.
+ * `status` (or no argument) reports the current mode without writing. The old
+ * `always` / `auto` names are accepted and normalized to `on` (D117).
  */
 export function registerPresentationCommand(ctx, directoryOf, cache) {
   if (typeof ctx.inject !== 'function') return
@@ -101,8 +106,8 @@ export function registerPresentationCommand(ctx, directoryOf, cache) {
     if (child.commands === undefined) return
     child.commands.register({
       name: 'presentation',
-      description: 'Set the presentation mode for this workspace, or show it.',
-      input: { hint: '[always | auto | off]' },
+      description: 'Enable or disable the presentation for this workspace, or show it.',
+      input: { hint: '[on | off]' },
       handler: async (invocation) => {
         const root = rootOf(directoryOf, invocation.agent)
         if (root === undefined) {
@@ -112,11 +117,12 @@ export function registerPresentationCommand(ctx, directoryOf, cache) {
         if (argument === '' || argument === 'status') {
           return { kind: 'success', text: `presentation: ${cache.get(root)}` }
         }
-        if (!isPresentationMode(argument)) {
+        const mode = normalizePresentationMode(argument)
+        if (mode === undefined) {
           return { kind: 'error', text: `usage: /presentation ${PRESENTATION_MODES.join(' | ')}` }
         }
-        await cache.save(root, argument)
-        return { kind: 'success', text: `presentation: ${argument}` }
+        await cache.save(root, mode)
+        return { kind: 'success', text: `presentation: ${mode}` }
       },
     })
   })

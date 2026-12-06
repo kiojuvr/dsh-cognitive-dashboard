@@ -27,6 +27,7 @@ import {
   PRESENTATION_MODES,
   emptyPresentationState,
   foldPresentation,
+  normalizePresentationMode,
   presentationView,
 } from './presentation.js'
 import {
@@ -47,13 +48,12 @@ export const Config = {
     version: 1,
     vendor: 'dsh-cognitive-dashboard',
     validate(raw) {
-      if (raw === undefined || raw === null) return { value: { presentationMode: 'always' } }
+      if (raw === undefined || raw === null) return { value: { presentationMode: 'on' } }
       if (typeof raw !== 'object' || Array.isArray(raw)) {
         return { issues: [{ message: 'config must be an object', path: [] }] }
       }
-      const mode = raw.presentationMode
-      if (mode === undefined) return { value: { presentationMode: 'always' } }
-      if (!PRESENTATION_MODES.includes(mode)) {
+      const mode = normalizePresentationMode(raw.presentationMode)
+      if (mode === undefined) {
         return {
           issues: [
             {
@@ -565,7 +565,7 @@ function presentationMapOf(presentationState) {
   return map
 }
 
-function snapshot(root, modelOf, presentationState, presentationMode = 'always') {
+function snapshot(root, modelOf, presentationState, presentationMode = 'on') {
   const generatedAt = new Date().toISOString()
   // The presentation is this session's own latest response artifact (D114).
   // It is folded from the session log, so there is no file to read and no
@@ -670,9 +670,9 @@ export async function apply(ctx, rawConfig) {
   // The presentation is part of the response text, so this plugin registers no
   // tool (D115); the mode is a workspace setting changed from the tab (D116).
   const defaultMode =
-    rawConfig !== null && typeof rawConfig === 'object' && PRESENTATION_MODES.includes(rawConfig.presentationMode)
-      ? rawConfig.presentationMode
-      : 'always'
+    rawConfig !== null && typeof rawConfig === 'object'
+      ? normalizePresentationMode(rawConfig.presentationMode) ?? 'on'
+      : 'on'
   const directoryOf = createDirectoryResolver(() =>
     typeof ctx.get === 'function' ? ctx.get('workingDirectory') : undefined,
   )

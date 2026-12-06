@@ -100,14 +100,16 @@ the raw block with a fence layer, so the card is what the reader sees. Legacy
 tool calls for `presentation_publish` are still folded for presentations
 recorded before this format. Inherited events of a fork create no presentation.
 
-The instruction is shaped by `presentationMode`: `always` (the default) asks for
-the block on every response, `auto` only when the agent judges it worth the
-human's judgment, and `off` removes it. The mode is a workspace setting changed
-from the tab through the host `/presentation` command; the default comes from
-the bundle config. The tab's request button sends an ordinary user message when
-a response has no presentation; there is no separate request API.
+The instruction is shaped by `presentationMode`: `on` (the default) asks for
+the block on every response, `off` removes it. There is no "when needed":
+deciding that a response deserves the review is itself a judgment made inside
+the frame that may be drifting, so the agent cannot reliably make it (D117).
+The mode is a workspace setting changed from the tab through the host
+`/presentation` command; the default comes from the bundle config. The tab's
+request button sends an ordinary user message when a response has no
+presentation; there is no separate request API.
 
-`always` is the default because the directions are not only a reminder of the
+`on` is the default because the directions are not only a reminder of the
 objective: they actively change the evaluation scope or axis for both readers.
 The model that writes them is exposed to alternatives, and the human gets a
 prompt to change the criterion instead of continuing the current line. That is

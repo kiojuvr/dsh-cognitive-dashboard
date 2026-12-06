@@ -143,11 +143,9 @@ window.__ModuleLoader__.load({
       'dash.presentation.request.message': 'Please include a presentation for this response.',
       'dash.settings.definition': 'The card belongs to each response in the chat. These are its settings.',
       'dash.settings.mode': 'Mode',
-      'dash.settings.always': 'Every response',
-      'dash.settings.always.hint': 'End every response with a card.',
-      'dash.settings.auto': 'When needed',
-      'dash.settings.auto.hint': 'Only when the agent judges the response worth your judgment.',
-      'dash.settings.off': 'Off',
+      'dash.settings.on': 'Enabled',
+      'dash.settings.on.hint': 'Every response ends with a card.',
+      'dash.settings.off': 'Disabled',
       'dash.settings.off.hint': 'No presentation block.',
       'dash.settings.saving': 'Saving…',
       'dash.settings.latest': 'latest: revision {revision} · turn {turn}',
@@ -285,10 +283,8 @@ window.__ModuleLoader__.load({
       'dash.presentation.request.message': '请为这次回复给出陈述。',
       'dash.settings.definition': '卡片出现在对话中每次回复的末尾。这里是它的设置。',
       'dash.settings.mode': '模式',
-      'dash.settings.always': '每次回复',
-      'dash.settings.always.hint': '在每次回复末尾给出卡片。',
-      'dash.settings.auto': '需要时',
-      'dash.settings.auto.hint': '仅当 agent 判断值得你判断时。',
+      'dash.settings.on': '开启',
+      'dash.settings.on.hint': '每次回复末尾给出卡片。',
       'dash.settings.off': '关闭',
       'dash.settings.off.hint': '不附加陈述块。',
       'dash.settings.saving': '保存中…',
@@ -428,11 +424,9 @@ window.__ModuleLoader__.load({
       'dash.presentation.request.message': 'この応答のプレゼンテーションを出してください。',
       'dash.settings.definition': 'カードはチャットの各応答の末尾に出ます。ここはその設定です。',
       'dash.settings.mode': 'モード',
-      'dash.settings.always': '毎応答',
-      'dash.settings.always.hint': 'すべての応答の末尾にカードを出します。',
-      'dash.settings.auto': '必要なとき',
-      'dash.settings.auto.hint': 'agent が判断に値すると判断したときだけ。',
-      'dash.settings.off': '出さない',
+      'dash.settings.on': '有効',
+      'dash.settings.on.hint': '毎応答の末尾にカードを出します。',
+      'dash.settings.off': '無効',
       'dash.settings.off.hint': 'プレゼンテーションのブロックを付けません。',
       'dash.settings.saving': '保存中…',
       'dash.settings.latest': '最新: 第{revision}版 · ターン{turn}',
@@ -1189,8 +1183,7 @@ window.__ModuleLoader__.load({
       }
 
       const modes = [
-        ['always', 'dash.settings.always', 'dash.settings.always.hint'],
-        ['auto', 'dash.settings.auto', 'dash.settings.auto.hint'],
+        ['on', 'dash.settings.on', 'dash.settings.on.hint'],
         ['off', 'dash.settings.off', 'dash.settings.off.hint'],
       ]
       const latest =
@@ -2769,7 +2762,7 @@ window.__ModuleLoader__.load({
         h('h1', { style: visuallyHidden }, t('dash.title')),
         h(PresentationSettings, {
           presentation: data.presentation,
-          mode: data.presentationMode ?? 'always',
+          mode: data.presentationMode ?? 'on',
           t,
           sessionId: sessionIdOf(props),
           commandsOf: rootCommandsOf,
@@ -2794,7 +2787,7 @@ window.__ModuleLoader__.load({
         h(
           'p',
           { style: visuallyHidden },
-          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0} · ${t('dash.presentation')} ${data.presentationMode ?? 'always'}`,
+          `${t('dash.title')}: ${t('dash.objective')} ${nodes.length} ${t('dash.nodes')} · ${t('dash.findings')} ${findings?.open?.length ?? 0} · ${t('dash.presentation')} ${data.presentationMode ?? 'on'}`,
         ),
       )
     }

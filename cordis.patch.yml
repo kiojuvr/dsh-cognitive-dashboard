@@ -17,8 +17,9 @@
       config:
         # The default mode for a workspace without its own setting. The
         # Cognition tab changes it per workspace through /presentation.
-        # always (default): every response ends with a cognitive-presentation
-        # block. auto: only when the agent judges it worth the human's
-        # judgment. off: no block. The block is part of the response, not a tool
-        # call; the chat hides it and draws the card after the answer.
-        presentationMode: always
+        # on (default): every response ends with a cognitive-presentation
+        # block. off: no block. There is no "when needed": that judgment would
+        # be made inside the frame that may be drifting (D117). The block is
+        # part of the response, not a tool call; the chat hides it and draws the
+        # card after the answer.
+        presentationMode: on
