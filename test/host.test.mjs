@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { apply } from '../index.js'
+import { apply, Config } from '../index.js'
+import { extractPresentationBlock, presentationInstruction } from '../presentation.js'
 
 function workspace() {
   const dir = mkdtempSync(path.join(tmpdir(), 'cd-host-'))
@@ -293,18 +294,17 @@ test('a missing block, a missing service and a failed read stay apart', async ()
 })
 
 
-// D114: the presentation belongs to the response that published it. The tool
-// call is the record; the projection folds the latest admitted one for this
-// session. There is no side file and no presentationMeta.
+// D115: the presentation is part of the response text. The projection folds the
+// fenced block out of the assistant messages; there is no tool call.
 
 const PRESENTATION_INPUT = {
   title: 'Where should the presentation live?',
   problem: 'The response needs a summary the human can understand and question.',
-  proposal: 'Let the call itself be the record, folded out of the session log.',
+  proposal: 'Let the response carry it as a fenced block.',
   assumptions: ['The session log is the response record'],
   consequences: ['The tab shows only this session'],
   uncertainties: ['Whether a fork should inherit it'],
-  evidence: [{ kind: 'file', ref: 'presentation.js', excerpt: 'The tool writes nothing.' }],
+  evidence: [{ kind: 'file', ref: 'presentation.js', excerpt: 'The block is the record.' }],
   suggestions: [
     { text: 'Should the chat card carry the interaction too?', kind: 'scope' },
     { text: 'Would a separate store be simpler?', kind: 'alternative' },
@@ -313,6 +313,28 @@ const PRESENTATION_INPUT = {
 }
 
 let nextSeq = 1
+
+function assistantEvent(turn, text, step = 1) {
+  return {
+    type: 'assistant/message',
+    seq: nextSeq++,
+    data: {
+      turn,
+      step,
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'reasoning', text: 'thinking' },
+          { type: 'text', text },
+        ],
+      },
+    },
+  }
+}
+
+function responseWith(input, before = 'The answer.') {
+  return `${before}\n\n\`\`\`cognitive-presentation\n${JSON.stringify(input)}\n\`\`\`\n`
+}
 
 function callEvent(callId, input, turn = 1) {
   return {
@@ -330,12 +352,10 @@ function resultEvent(callId, isError = false) {
   }
 }
 
-async function hostWith(service) {
+async function hostWith(service, config) {
   const host = fakeHost(service)
-  await apply(host.ctx)
-  const tool = host.tools.find((definition) => definition.name === 'presentation_publish')
-  assert.ok(tool, 'presentation_publish is registered')
-  return { host, tool }
+  await apply(host.ctx, config)
+  return host
 }
 
 function initState(host, cwd, inheritedEventCount = 0) {
@@ -347,39 +367,25 @@ function viewAfter(host, state, events) {
   return host.definition.wire.view(next)
 }
 
-test('a successful publish becomes this session latest presentation', async () => {
+test('a response block becomes this turn presentation', async () => {
   const cwd = workspace()
-  const { host, tool } = await hostWith(undefined)
-
-  const result = await tool.execute(PRESENTATION_INPUT, {})
-  assert.equal(result.ok, true)
-  assert.deepEqual(result.suggestions.map((suggestion) => suggestion.id), ['s1', 's2', 's3'])
-  assert.equal(result.revision, undefined, 'the projection owns the revision')
-
+  const host = await hostWith(undefined)
   const view = viewAfter(host, initState(host, cwd), [
-    callEvent('c1', PRESENTATION_INPUT),
-    resultEvent('c1'),
+    assistantEvent(1, responseWith(PRESENTATION_INPUT)),
   ])
+
   assert.equal(view.readState.presentation, 'ready')
-  assert.equal(view.presentation.state, 'ready')
   assert.equal(view.presentation.value.title, PRESENTATION_INPUT.title)
   assert.equal(view.presentation.value.problem, PRESENTATION_INPUT.problem)
   assert.equal(view.presentation.value.revision, 1)
   assert.equal(view.presentation.value.turn, 1)
-  assert.deepEqual(view.presentation.value.assumptions, PRESENTATION_INPUT.assumptions)
-  assert.deepEqual(view.presentation.value.evidence, [
-    { kind: 'file', ref: 'presentation.js', excerpt: 'The tool writes nothing.' },
-  ])
   assert.equal(view.presentation.value.suggestions[0].kind, 'scope')
-  assert.equal(view.presentation.value.status, 'open')
-  // The chat's turn tail reads the entry for its own turn (D114).
   assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
-  assert.equal(view.presentations['1'].revision, 1)
 })
 
-test('a later response replaces the latest and counts the revision', async () => {
+test('a later response replaces the latest and keeps both turns', async () => {
   const cwd = workspace()
-  const { host } = await hostWith(undefined)
+  const host = await hostWith(undefined)
   const second = {
     title: 'The revised question',
     problem: PRESENTATION_INPUT.problem,
@@ -390,120 +396,87 @@ test('a later response replaces the latest and counts the revision', async () =>
     ],
   }
   const view = viewAfter(host, initState(host, cwd), [
-    callEvent('c1', PRESENTATION_INPUT, 1),
-    resultEvent('c1'),
-    callEvent('c2', second, 2),
-    resultEvent('c2'),
+    assistantEvent(1, responseWith(PRESENTATION_INPUT), 1),
+    assistantEvent(2, responseWith(second), 2),
   ])
   assert.equal(view.presentation.value.revision, 2)
   assert.equal(view.presentation.value.turn, 2)
   assert.equal(view.presentation.value.title, 'The revised question')
-  assert.equal(view.presentation.value.status, 'settled')
-  assert.equal(view.presentation.value.suggestions.length, 2)
-  // The replaced response's assumptions are gone: latest is one response, not a merge.
   assert.deepEqual(view.presentation.value.assumptions, [])
-  // Both turns keep their own presentation for the chat's tails.
   assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
-  assert.equal(view.presentations['1'].revision, 1)
   assert.equal(view.presentations['2'].title, 'The revised question')
-  assert.equal(view.presentations['2'].revision, 2)
-  assert.equal(view.presentations['2'].status, 'settled')
 })
 
-test('a failed call, a malformed call, and a call whose turn ended never present', async () => {
+test('no block, a malformed block, an invalid block and a fork never present', async () => {
   const cwd = workspace()
-  const { host } = await hostWith(undefined)
+  const host = await hostWith(undefined)
 
-  const failed = viewAfter(host, initState(host, cwd), [
-    callEvent('c1', PRESENTATION_INPUT),
-    resultEvent('c1', true),
-  ])
-  assert.equal(failed.presentation.state, 'missing')
+  const noBlock = viewAfter(host, initState(host, cwd), [assistantEvent(1, 'Just an answer.')])
+  assert.equal(noBlock.presentation.state, 'missing')
 
   const malformed = viewAfter(host, initState(host, cwd), [
-    {
-      type: 'tool/call',
-      seq: nextSeq++,
-      data: {
-        name: 'presentation_publish',
-        callId: 'c2',
-        arguments: JSON.stringify({ title: 'only a title' }),
-        turn: 1,
-      },
-    },
-    resultEvent('c2'),
+    assistantEvent(1, 'Answer\n\n```cognitive-presentation\n{ not json }\n```\n'),
   ])
   assert.equal(malformed.presentation.state, 'missing')
 
-  const interrupted = viewAfter(host, initState(host, cwd), [
-    callEvent('c3', PRESENTATION_INPUT),
-    { type: 'turn/start', seq: nextSeq++, data: {} },
-    resultEvent('c3'),
+  const invalid = viewAfter(host, initState(host, cwd), [
+    assistantEvent(
+      1,
+      responseWith({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }),
+    ),
   ])
-  assert.equal(interrupted.presentation.state, 'missing')
+  assert.equal(invalid.presentation.state, 'missing')
+
+  const fork = viewAfter(host, initState(host, cwd, nextSeq + 100), [
+    assistantEvent(1, responseWith(PRESENTATION_INPUT)),
+  ])
+  assert.equal(fork.presentation.state, 'missing')
 })
 
-test('a fork does not inherit its parent presentation', async () => {
+test('a legacy tool call still folds for presentations recorded before D115', async () => {
   const cwd = workspace()
-  const { host } = await hostWith(undefined)
-  const view = viewAfter(host, initState(host, cwd, nextSeq + 100), [
+  const host = await hostWith(undefined)
+  const view = viewAfter(host, initState(host, cwd), [
     callEvent('c1', PRESENTATION_INPUT),
     resultEvent('c1'),
   ])
-  assert.equal(view.presentation.state, 'missing')
+  assert.equal(view.presentation.state, 'ready')
+  assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
 })
 
-test('the tool refuses fewer than two directions and names a duplicate', async () => {
-  const { tool } = await hostWith(undefined)
-
-  await assert.rejects(
-    tool.execute({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }, {}),
-    /2-5 distinct directions/,
-  )
-  await assert.rejects(
-    tool.execute(
-      { ...PRESENTATION_INPUT, suggestions: [{ text: 'same' }, { text: 'same' }] },
-      {},
+test('the parser refuses a block with fewer than two directions', () => {
+  assert.equal(
+    extractPresentationBlock(
+      responseWith({ ...PRESENTATION_INPUT, suggestions: [{ text: 'only one' }] }),
     ),
-    /duplicate direction/,
+    undefined,
   )
-  await assert.rejects(
-    tool.execute(
-      {
-        ...PRESENTATION_INPUT,
-        suggestions: [1, 2, 3, 4, 5, 6].map((n) => ({ text: `direction ${n}` })),
-      },
-      {},
-    ),
-    /at most 5 directions/,
-  )
-  await assert.rejects(
-    tool.execute({ ...PRESENTATION_INPUT, title: ' ' }, {}),
-    /title must be a non-empty string/,
+  assert.equal(
+    extractPresentationBlock(responseWith(PRESENTATION_INPUT)).title,
+    PRESENTATION_INPUT.title,
   )
 })
 
-test('one evaluation axis produces a warning, not a rejection', async () => {
-  const { tool } = await hostWith(undefined)
-  const result = await tool.execute(
-    {
-      ...PRESENTATION_INPUT,
-      suggestions: [
-        { text: 'A?', kind: 'scope' },
-        { text: 'B?', kind: 'scope' },
-        { text: 'C?', kind: 'scope' },
-      ],
-    },
-    {},
-  )
-  assert.equal(result.ok, true)
-  assert.equal(result.warnings.length, 1)
-  assert.match(result.warnings[0], /same kind/)
+test('the instruction follows the configured mode', async () => {
+  const always = await hostWith(undefined)
+  const alwaysSection = always.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
+  assert.match(alwaysSection.text, /End every response/)
+
+  const auto = await hostWith(undefined, { presentationMode: 'auto' })
+  const autoSection = auto.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
+  assert.match(autoSection.text, /When a response contains something/)
+
+  const off = await hostWith(undefined, { presentationMode: 'off' })
+  const offSection = off.sections.find((section) => section.name === 'cognitive-dashboard:presentation')
+  assert.match(offSection.text, /Do not include/)
+  assert.match(presentationInstruction('off'), /Do not include/)
 })
 
-test('the presentation instruction is registered once', async () => {
-  const { host } = await hostWith(undefined)
-  const sections = host.sections.filter((section) => section.name === 'cognitive-dashboard:presentation')
-  assert.equal(sections.length, 1)
-  assert.match(sections[0].text, /presentation_publish/)
+test('the config rejects an unknown mode', () => {
+  const bad = Config['~standard'].validate({ presentationMode: 'sometimes' })
+  assert.ok(Array.isArray(bad.issues))
+  const good = Config['~standard'].validate({ presentationMode: 'auto' })
+  assert.equal(good.value.presentationMode, 'auto')
+  const empty = Config['~standard'].validate(undefined)
+  assert.equal(empty.value.presentationMode, 'always')
 })

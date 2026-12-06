@@ -16,7 +16,9 @@ The Host publishes one session projection (`dashboard`), which the Web client re
 
 The Host reads findings directly from `.dsh/cognitive-findings/findings.json` in the workspace. It resolves the workspace from the session header's working directory, using the nearest ancestor containing `.git` or the directory itself if no ancestor contains it. If the session's effective working directory changes, the dashboard can still show the workspace from the header.
 
-The presentation is the response's own tool call, not a dashboard document. The Host folds the session's `presentation_publish` calls and results into the projection: a call's validated arguments are the record, its successful result admits it, and the projection keeps each turn's entry. The tab draws the latest one; each completed turn's tail draws its own, so an older response keeps its card after a later one publishes. The dashboard writes nothing — no side file, no graph write, no findings write, no command row.
+The presentation is part of the response text, not a dashboard document. The agent ends its answer with a fenced `cognitive-presentation` block holding one JSON object; the Host folds that block out of the session's assistant messages into the projection. The tab draws the latest one; each completed turn's tail draws its own, so an older response keeps its card after a later one publishes. The chat hides the raw block with a fence layer. Legacy `presentation_publish` tool calls are still folded for presentations recorded before this format. The dashboard writes nothing — no side file, no graph write, no findings write, no command row.
+
+The mode is `presentationMode` on the dashboard entry: `always` (default) asks for the block on every response, `auto` only when the agent judges it worth the human's judgment, `off` removes it. When no presentation is recorded, the tab offers **Request a presentation**, which sends an ordinary user message through the same scope-addressed conversation service as a selection.
 
 The selection is sent through the Client `conversation` service, addressed to the session whose tab or card is open. The message is an ordinary user turn, so the agent sees it in the chat with the rest of the discussion; no separate advisor session or extra context transfer is involved.
 
@@ -27,8 +29,11 @@ The selection is sent through the Client `conversation` service, addressed to th
 - A commit touching paths linked to two components can count toward both. If Git cannot read a repository, the commit count is a lower bound, not an exact zero. The node details identify the affected implementation paths.
 - The DSH ToDo panel can overlay the view while tasks are active. It is part of the host UI, not the dashboard.
 - The presentation is session-scoped, not workspace-scoped: another session sees its own. A fork does not inherit its parent's presentation, because inherited events create no presentation. The tab is the latest response's presentation, not a history; the per-response cards in the chat are the history.
-- A second publish in the same turn replaces the first for that turn's tail and for the tab; the process log keeps both calls. The revision counts admitted publishes in the session.
-- The projection keeps the last 20 turns' presentations. A turn older than that no longer draws its card, though its call remains in the process log. The tab only ever needs the latest.
+- A later block in the same turn replaces the earlier one for that turn's tail and for the tab; the message text keeps both. The revision counts admitted presentations in the session.
+- The projection keeps the last 20 turns' presentations. A turn older than that no longer draws its card, though the block remains in the message text.
+- The block is hidden by a fence layer. If the client plugin fails to load, the raw JSON is visible in the message; the card would be missing too.
+- In `always` mode the presentation's own length is added to every response. There is no extra tool step, but the response is longer.
+- The manual request is a normal user message; the agent decides how to answer it, so it is a request rather than a guaranteed rendering.
 - Suggestion diversity is prompted, not verified. The tool warns when every direction carries the same kind label, but it cannot tell whether directions differ in evaluation scope, criterion, or framing; that remains the reader's judgment.
 - The send path needs the session scope the tab or card is drawn in. If it is rendered without a session (as in the render tests), the button reports that it cannot send rather than choosing a session.
 - Sending while the agent is running queues the message (the Harness queue behavior); the view reports that the message was sent, not that a turn started.

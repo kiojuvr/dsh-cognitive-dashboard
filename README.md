@@ -59,6 +59,18 @@ dsh plugin add @kioju/dsh-cognitive-model
 
 `@kioju/dsh-cognitive-findings` is optional; it adds the deferral queue whose open findings this tab lists. `@kioju/dsh-cognitive-core` arrives as an ordinary dependency — no checkout, no build step, nothing to place beside the package.
 
+## Settings
+
+The dashboard entry in the profile takes one option:
+
+| `presentationMode` | Behavior |
+|---|---|
+| `always` (default) | Every response ends with a presentation block, and its card follows the answer. |
+| `auto` | The agent adds one only when it judges the response worth your judgment. The Cognition tab offers **Request a presentation** when none is there. |
+| `off` | No presentation block. |
+
+The block is part of the response text, so it costs no extra tool call; `always` adds the presentation's own length to each response, nothing more. The chat hides the raw block with a fence layer and draws the card in its place.
+
 ## First five minutes: "No objective is recorded yet"
 
 A fresh workspace opens on **No objective is recorded yet** (Japanese: 目的がまだ記録されていません). This is the designed empty state, not a failure. The dashboard does not infer an objective from the conversation; it shows what the agent recorded in the graph. Until the first `graph_write`, there is nothing to draw.
@@ -92,7 +104,7 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 ### The presentation and its directions
 
-When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent publishes a presentation with `presentation_publish`. It belongs to that response: the call's arguments are the record, and the card is drawn after that response's final answer, where the chat shows it.
+When a response contains something worth understanding or judging — a decision, an assumption, a change of framing, a non-obvious consequence — the agent ends it with a `cognitive-presentation` block: a small JSON object carrying the presentation. It belongs to that response: the block is part of the response text, the chat hides the raw block and draws the card after the final answer, and the tab shows the latest one. By default this happens on every response; see [Settings](#settings).
 
 The presentation states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send to chat** delivers your message to the main chat as your own turn.
 

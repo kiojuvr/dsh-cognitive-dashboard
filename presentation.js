@@ -1,23 +1,25 @@
 /**
- * Cognitive presentation: the human-facing summary of one response (D114).
+ * Cognitive presentation: the human-facing summary of one response (D115).
  *
- * A presentation belongs to the response that published it, not to the
- * workspace. The tool call's arguments are the record, the session log is the
- * store, and the dashboard projection folds the latest admitted presentation
- * for this session's tab. The chat renders each response's own call as a card,
- * so there is one source and no copy: no side file, no presentationMeta, no
- * second history.
+ * A presentation belongs to the response that contains it. The agent ends its
+ * response with one fenced `cognitive-presentation` block holding JSON; the
+ * dashboard projection folds that block out of the session's assistant
+ * messages, the chat draws it after the response's final answer (the turn
+ * tail), and the tab shows the latest one. The block is hidden in the chat by a
+ * fence layer, so the human sees the card rather than the JSON.
  *
- * That follows the human's direction on 2026-12-05: the presentation exists to
- * make a response understandable and to invite the human's metacognition. A
- * workspace document replaced on every publish could not say which response a
- * presentation belonged to, and would have outlived the discussion it described.
+ * Why the response text and not a tool call (the human's direction on
+ * 2026-12-06): a separate `presentation_publish` call costs an extra model step
+ * on every response, and the agent can silently skip it. A block in the final
+ * answer is part of the response by construction — no extra step, and the
+ * format is checked by the same parser. The tool call is still folded for
+ * presentations recorded before this change.
  *
- * The fold is the same shape `dsh-action-cards` uses: a `tool/call` puts a
- * validated candidate in `pending`, its `tool/result` admits it unless the call
- * failed, and `turn/start` drops a call that never got a result. Inherited
- * (forked) events create no presentation.
+ * The fold keeps each turn's entry (last 20 turns) so an older response keeps
+ * its card after a later one publishes. Inherited (forked) events create no
+ * presentation.
  */
+export const PRESENTATION_FENCE = 'cognitive-presentation'
 
 export const PRESENTATION_TOOL = 'presentation_publish'
 
@@ -190,9 +192,51 @@ export function parsePresentationInput(raw) {
   }
 }
 
+/** The fenced block the agent ends a response with. */
+const PRESENTATION_FENCE_PATTERN = new RegExp(
+  '```' + PRESENTATION_FENCE + '[^\\n]*\\r?\\n([\\s\\S]*?)\\r?\\n```',
+)
+
+/**
+ * The presentation carried by one assistant text, or undefined.
+ *
+ * The block is part of the response, so the parser is deliberately tolerant of
+ * the surrounding prose and strict about the JSON inside: a malformed block
+ * yields no presentation rather than a half card, and the raw block stays in
+ * the session log for a later inspection.
+ */
+export function extractPresentationBlock(text) {
+  if (typeof text !== 'string' || text === '') return undefined
+  const match = PRESENTATION_FENCE_PATTERN.exec(text)
+  if (match === null) return undefined
+  let raw
+  try {
+    raw = JSON.parse(match[1])
+  } catch {
+    return undefined
+  }
+  const parsed = parsePresentationInput(raw)
+  return parsed.ok ? parsed.input : undefined
+}
+
 /** The empty fold state for one session. */
 export function emptyPresentationState(inheritedEventCount = 0) {
   return { inheritedEventCount, latest: null, count: 0, pending: {}, byTurn: {}, turns: [] }
+}
+
+/** Admit one presentation for its turn, keeping the latest for the tab. */
+function admit(state, turn, input) {
+  const revision = state.count + 1
+  const presentation = { revision, turn, ...input }
+  // The tab reads `latest`; the chat's turn tail reads the entry for its own
+  // turn, so a response keeps its card after later responses publish.
+  const byTurn = { ...(state.byTurn ?? {}), [turn]: presentation }
+  const turns = [
+    ...(Array.isArray(state.turns) ? state.turns : []).filter((entry) => entry !== turn),
+    turn,
+  ]
+  while (turns.length > MAX_RETAINED_TURNS) delete byTurn[turns.shift()]
+  return { ...state, count: revision, latest: presentation, byTurn, turns }
 }
 
 /**
@@ -227,6 +271,29 @@ export function foldPresentation(state, event) {
     }
   }
 
+  if (event.type === 'assistant/message') {
+    // The presentation is part of the response: the agent ends its answer with
+    // one fenced block. Folding the text keeps it a response artifact, not a
+    // separate tool call (D115).
+    const data = event.data
+    if (data === null || typeof data !== 'object' || !Number.isInteger(data.turn)) return state
+    const content = data.message?.content
+    if (!Array.isArray(content)) return state
+    const text = content
+      .filter(
+        (block) =>
+          block !== null &&
+          typeof block === 'object' &&
+          block.type === 'text' &&
+          typeof block.text === 'string',
+      )
+      .map((block) => block.text)
+      .join('')
+    const input = extractPresentationBlock(text)
+    if (input === undefined) return state
+    return admit(state, data.turn, input)
+  }
+
   if (event.type === 'tool/result') {
     const message = event.data?.message
     if (message === null || typeof message !== 'object') return state
@@ -236,24 +303,7 @@ export function foldPresentation(state, event) {
     const call = pending[callId]
     delete pending[callId]
     if (message.isError === true) return { ...state, pending }
-    const revision = state.count + 1
-    const presentation = { revision, turn: call.turn, ...call.input }
-    // The tab reads `latest`; the chat's turn tail reads the entry for its own
-    // turn, so a response keeps its card after later responses publish.
-    const byTurn = { ...(state.byTurn ?? {}), [call.turn]: presentation }
-    const turns = [
-      ...(Array.isArray(state.turns) ? state.turns : []).filter((turn) => turn !== call.turn),
-      call.turn,
-    ]
-    while (turns.length > MAX_RETAINED_TURNS) delete byTurn[turns.shift()]
-    return {
-      ...state,
-      pending,
-      count: revision,
-      latest: presentation,
-      byTurn,
-      turns,
-    }
+    return admit({ ...state, pending }, call.turn, call.input)
   }
 
   if (event.type === 'turn/start') {
@@ -288,159 +338,30 @@ export function presentationView(latest) {
   }
 }
 
-const SUGGESTION_SCHEMA = {
-  type: 'array',
-  minItems: MIN_SUGGESTIONS,
-  maxItems: MAX_SUGGESTIONS,
-  description:
-    'Two to five directions that lead out of the current line of thought. Each should differ in ' +
-    'evaluation scope, evaluation criterion, or problem formulation — not another item inside the ' +
-    'same local optimization. Phrase them as short questions or directions the human can act on.',
-  items: {
-    type: 'object',
-    properties: {
-      text: {
-        type: 'string',
-        description: 'One concise question or direction, e.g. "Is the dashboard the right surface for this at all?"',
-      },
-      kind: {
-        type: 'string',
-        enum: [...SUGGESTION_KINDS],
-        description:
-          'Which cognitive move this is: broaden the scope, change the criterion, reframe the problem, ' +
-          'challenge an assumption, or name a substantially different approach.',
-      },
-      why: {
-        type: 'string',
-        description: 'Optional one line on what this direction could change. Not shown as the main text.',
-      },
-    },
-    required: ['text'],
-  },
-}
-
-const EVIDENCE_SCHEMA = {
-  type: 'array',
-  description: 'Where the claims were observed: files, commands, urls, or a short note.',
-  items: {
-    type: 'object',
-    properties: {
-      kind: { type: 'string', enum: ['file', 'command', 'url', 'note'] },
-      ref: { type: 'string', description: 'Path, command, url, or free text.' },
-      excerpt: { type: 'string', description: 'Short quoted excerpt. Keep it brief.' },
-    },
-    required: ['kind', 'ref'],
-  },
-}
-
-const OUTPUT_SCHEMA = {
-  type: 'object',
-  properties: {
-    ok: { type: 'boolean' },
-    title: { type: 'string' },
-    status: { type: 'string' },
-    suggestions: { type: 'array', items: { type: 'object' } },
-    warnings: { type: 'array', items: { type: 'string' } },
-  },
-  required: ['ok'],
-}
-
 /**
- * Register `presentation_publish`.
+ * The presentation instruction, shaped by the configured mode (D115).
  *
- * The tool does not write anything: the call's arguments are the record and the
- * projection admits it when the result succeeds. Execute only validates, so a
- * malformed presentation never reaches the tab or the chat card.
+ * `always` is the default: every response ends with the block, because the
+ * presentation is part of the response rather than an extra call the agent may
+ * skip. `auto` keeps it for responses that deserve judgment; `off` removes it.
+ * The format is one JSON object inside a `cognitive-presentation` fence.
  */
-export function registerPresentationTool(ctx) {
-  return ctx.tools.register({
-    name: PRESENTATION_TOOL,
-    description:
-      'Publish the presentation for this response: a short, human-facing summary of what the ' +
-      'response asks the human to understand or judge. Use it when the response contains a ' +
-      'decision, an assumption, a change of framing, or a consequence worth the human\'s ' +
-      'attention — not for routine progress reports. The presentation states the problem, the ' +
-      'proposal, the assumptions, the expected consequences, the open uncertainties and the ' +
-      'evidence, and carries two to five directions that differ in scope, criterion, or problem ' +
-      'formulation. It belongs to this response: the chat shows it as a card, and the Cognition ' +
-      'tab shows the latest one. The human selects directions (or writes a question) and replies ' +
-      'in the main chat.',
-    parameters: {
-      type: 'object',
-      properties: {
-        title: { type: 'string', description: 'Short name for this presentation, shown as the card title.' },
-        problem: {
-          type: 'string',
-          description:
-            'What the human is being asked to understand or judge, in plain language. State the ' +
-            'question or tension, not a summary of work already done.',
-        },
-        proposal: { type: 'string', description: 'The direction you propose, and why.' },
-        assumptions: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Premises the proposal depends on. These are what the human can best challenge.',
-        },
-        consequences: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'What follows if the proposal is taken — including what gets harder or is given up.',
-        },
-        uncertainties: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'What is not known, and would change the decision if it were known.',
-        },
-        evidence: EVIDENCE_SCHEMA,
-        suggestions: SUGGESTION_SCHEMA,
-        status: {
-          type: 'string',
-          enum: [...STATUSES],
-          description: 'open (default) while the human\'s judgment is still wanted; settled once it is no longer.',
-        },
-        notes: { type: 'string', description: 'Anything else the human needs, in free text.' },
-      },
-      required: ['title', 'problem', 'suggestions'],
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: (_args, value) => {
-        const result = value
-        if (result === null || typeof result !== 'object' || result.ok !== true) {
-          return text(`not published: ${result?.error ?? 'unknown reason'}`)
-        }
-        const kinds = result.suggestions.map((suggestion) => suggestion.kind ?? 'other').join(', ')
-        const warnings = result.warnings.length > 0 ? ` Warning: ${result.warnings.join(' ')}` : ''
-        return text(
-          `published "${result.title}" for this response (${result.suggestions.length} directions: ` +
-            `${kinds}). The chat shows the card; the Cognition tab shows the latest one, and the ` +
-            `human can select directions or write a question there or in the chat.${warnings}`,
-        )
-      },
-    },
-    async execute(rawArgs) {
-      const parsed = parsePresentationInput(rawArgs)
-      if (!parsed.ok) throw new Error(parsed.error)
-      return {
-        ok: true,
-        title: parsed.input.title,
-        status: parsed.input.status,
-        suggestions: parsed.input.suggestions,
-        warnings: parsed.warnings,
-      }
-    },
-  })
+export function presentationInstruction(mode = 'always') {
+  if (mode === 'off') {
+    return 'Do not include a cognitive-presentation block in your responses.'
+  }
+  const when =
+    mode === 'auto'
+      ? 'When a response contains something the human should understand or judge — a decision, an assumption, a change of framing, a non-obvious consequence — end it with the block below.'
+      : "End every response with the block below, so the human can read the response's presentation at a glance."
+  return [
+    when,
+    'It is part of the response, not a separate tool call: one fenced `cognitive-presentation` block holding a single JSON object.',
+    'Required: title, problem, and two to five suggestions that differ in scope, criterion, or problem formulation. Optional: proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
+    'Example:',
+    '```cognitive-presentation',
+    '{"title":"Short name","problem":"What the human is asked to judge","proposal":"The direction, and why","assumptions":["A premise the human can challenge"],"consequences":["What follows if taken"],"uncertainties":["What is unknown"],"evidence":[{"kind":"file","ref":"path"}],"suggestions":[{"text":"Should the scope be wider?","kind":"scope"},{"text":"Is another criterion better?","kind":"criterion"}]}',
+    '```',
+    'Do not treat it as an approval gate: the human may ignore it, answer in the chat, or redirect the work. Do not repeat the same presentation in a later response to refresh the tab; update it only when the understanding changes.',
+  ].join('\n')
 }
-
-/**
- * One short paragraph, always present. It is the only thing that tells the model
- * the capability exists, so it names the tool and the situation; it deliberately
- * does not prescribe a template or a schedule.
- */
-export const PRESENTATION_INSTRUCTION = [
-  'When a response contains something the human should understand or judge — a decision, an assumption, a change of framing, a non-obvious consequence — publish it with presentation_publish.',
-  'A presentation belongs to that response: the chat shows it as a card, and the Cognition tab shows the latest one.',
-  'State the problem, proposal, assumptions, consequences, uncertainties and evidence, and carry two to five directions that differ in scope, criterion, or problem formulation.',
-  'Do not use it for routine progress reports, and do not treat it as an approval gate: the human may ignore it, answer in the chat, or redirect the work.',
-  'Publish again in a later response when the understanding changes; do not republish the same thing to refresh the tab.',
-].join(' ')

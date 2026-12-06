@@ -132,7 +132,11 @@ window.__ModuleLoader__.load({
       'dash.card.title': 'Presentation',
       'dash.presentation.none': 'No presentation is published',
       'dash.presentation.none.hint':
-        'The agent can publish one with presentation_publish when a decision, an assumption, or the framing deserves your judgment.',
+        'The agent adds one to the end of a response. If it is missing, ask for it here.',
+      'dash.presentation.request': 'Request a presentation',
+      'dash.presentation.requesting': 'Requesting…',
+      'dash.presentation.requested': 'Requested',
+      'dash.presentation.request.message': 'Please include a presentation for this response.',
       'dash.presentation.revision': 'rev {n}',
       'dash.presentation.settled': 'settled',
       'dash.presentation.problem': 'Problem',
@@ -256,8 +260,11 @@ window.__ModuleLoader__.load({
       'dash.presentation.definition': '本会话最近一次回复的陈述。每次回复的卡片仍留在对话中。',
       'dash.card.title': '陈述',
       'dash.presentation.none': '尚未发布陈述',
-      'dash.presentation.none.hint':
-        '当某个决定、假设或问题框架需要你的判断时，agent 可以用 presentation_publish 发布。',
+      'dash.presentation.none.hint': 'agent 会在回复末尾附上陈述。没有出现时，可以在这里请求。',
+      'dash.presentation.request': '请求陈述',
+      'dash.presentation.requesting': '请求中…',
+      'dash.presentation.requested': '已请求',
+      'dash.presentation.request.message': '请为这次回复给出陈述。',
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '已结',
       'dash.presentation.problem': '问题',
@@ -382,7 +389,11 @@ window.__ModuleLoader__.load({
       'dash.card.title': 'プレゼンテーション',
       'dash.presentation.none': 'プレゼンテーションはまだ公開されていない',
       'dash.presentation.none.hint':
-        '判断してほしい決定・前提・問題の捉え方があるとき、agent は presentation_publish で公開できます。',
+        'agent は応答の最後にプレゼンテーションを添えます。出てこないときは、ここから依頼できます。',
+      'dash.presentation.request': 'プレゼンテーションを依頼',
+      'dash.presentation.requesting': '依頼中…',
+      'dash.presentation.requested': '依頼しました',
+      'dash.presentation.request.message': 'この応答のプレゼンテーションを出してください。',
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '決着',
       'dash.presentation.problem': '問題',
@@ -1060,6 +1071,7 @@ window.__ModuleLoader__.load({
       const [question, setQuestion] = React.useState('')
       const [sending, setSending] = React.useState(false)
       const [sent, setSent] = React.useState(false)
+      const [requested, setRequested] = React.useState(false)
       const [error, setError] = React.useState('')
 
       const value = presentation !== null && typeof presentation === 'object' ? presentation.value : undefined
@@ -1079,11 +1091,11 @@ window.__ModuleLoader__.load({
         )
       }
 
-      const send = async () => {
-        if (!canSend) return
+      const sendMessage = async (message, onSent) => {
         setSending(true)
         setError('')
         setSent(false)
+        setRequested(false)
         try {
           // The conversation service is scope-addressed: the session's own scope
           // is what tells `send` which chat to queue the message into. Without a
@@ -1096,10 +1108,8 @@ window.__ModuleLoader__.load({
           if (conversation === null || conversation === undefined || typeof conversation.send !== 'function') {
             throw new Error(t('dash.presentation.nosession'))
           }
-          await conversation.send(composeDeliberation(value, chosen, question.trim()))
-          setSelected([])
-          setQuestion('')
-          setSent(true)
+          await conversation.send(message)
+          onSent()
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : String(cause)
           setError(
@@ -1112,6 +1122,22 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const send = async () => {
+        if (!canSend) return
+        await sendMessage(composeDeliberation(value, chosen, question.trim()), () => {
+          setSelected([])
+          setQuestion('')
+          setSent(true)
+        })
+      }
+
+      // The manual path when the presentation is not in the response: ask the
+      // agent for one. The request is an ordinary user turn (D115).
+      const request = async () => {
+        if (sending) return
+        await sendMessage(t('dash.presentation.request.message'), () => setRequested(true))
+      }
+
       const emptyRow = (text) => h('div', { style: styles.empty }, text)
       let body
       if (state === 'error') {
@@ -1122,6 +1148,26 @@ window.__ModuleLoader__.load({
           null,
           emptyRow(t('dash.presentation.none')),
           h('div', { style: styles.presentationHint }, t('dash.presentation.none.hint')),
+          h(
+            'div',
+            { style: styles.presentationFooter },
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: request,
+                disabled: sending,
+                style: sending
+                  ? { ...styles.sendButton, ...styles.sendButtonDisabled }
+                  : styles.sendButton,
+              },
+              sending ? t('dash.presentation.requesting') : t('dash.presentation.request'),
+            ),
+            requested
+              ? h('span', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.requested'))
+              : null,
+            error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
+          ),
         )
       } else {
         const blocks = []
@@ -1344,6 +1390,14 @@ window.__ModuleLoader__.load({
           compact: true,
         }),
       )
+    }
+
+    /**
+     * The presentation block is data, not prose: the turn tail draws the card
+     * from the projection, so the raw block is hidden in the message (D115).
+     */
+    function PresentationFence() {
+      return null
     }
 
     function presentationIcon() {
@@ -2577,6 +2631,18 @@ window.__ModuleLoader__.load({
               locale: NS,
             },
             PresentationTail,
+          ),
+        )
+        // The block is part of the response text; hide the raw JSON so the card
+        // is what the human sees (D115).
+        ctx.slots.inject('conversation.chat.markdown.fence', () =>
+          ctx.slots.register(
+            {
+              name: 'conversation.chat.markdown.fence',
+              key: 'cognitive-presentation',
+              id: 'cognitive-dashboard/fence/presentation',
+            },
+            PresentationFence,
           ),
         )
       },

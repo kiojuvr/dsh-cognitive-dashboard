@@ -84,12 +84,19 @@ its `cognitiveGraph` service and reads the workspace findings ledger directly.
 The web client renders the host's `dashboard` projection. The model plugin
 owns event-log projection and recall assembly.
 
-The presentation is not read from a file. It is folded from the session's own
-`tool/call` and `tool/result` events for `presentation_publish`: a call puts a
-validated candidate in a pending map, its successful result admits it as the
-latest, and a turn that ends without a result drops it. Inherited events of a
-fork create no presentation. The fold is the same shape the action-cards
-projection uses.
+The presentation is not read from a file. It is part of the response text: the
+agent ends its answer with a `cognitive-presentation` fence, and the projection
+folds that block out of the session's assistant messages (the last 20 turns). A
+malformed block is skipped rather than drawn as a half card, and the chat hides
+the raw block with a fence layer, so the card is what the reader sees. Legacy
+tool calls for `presentation_publish` are still folded for presentations
+recorded before this format. Inherited events of a fork create no presentation.
+
+The instruction is shaped by `presentationMode`: `always` (the default) asks for
+the block on every response, `auto` only when the agent judges it worth the
+human's judgment, and `off` removes it. In `auto` and `off`, the tab's empty
+state offers a request button that sends an ordinary user message; there is no
+separate request API.
 
 The view distinguishes unrecorded data, unreadable data, and an unavailable
 model plugin. An unrecorded task list does not imply that no work remains.

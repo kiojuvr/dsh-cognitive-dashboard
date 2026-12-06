@@ -509,6 +509,58 @@ await act(async () => {
 })
 check('a turn that has not closed draws no tail', openTail.textContent === '')
 
+// D115: the block is part of the response text, so the fence is hidden and the
+// card is what the reader sees. A missing presentation offers a manual request.
+const PresentationFence = captured.slots['conversation.chat.markdown.fence:cognitive-presentation']
+check('the presentation fence is registered', typeof PresentationFence === 'function')
+const fenceContainer = document.createElement('div')
+document.body.append(fenceContainer)
+const fenceRoot = createRoot(fenceContainer)
+await act(async () => {
+  fenceRoot.render(
+    React.createElement(PresentationFence, {
+      lang: 'cognitive-presentation',
+      code: '{"title":"hidden"}',
+      streaming: false,
+      children: React.createElement('pre', null, '{"title":"hidden"}'),
+    }),
+  )
+})
+check('the block does not render as text', fenceContainer.textContent === '')
+
+const requestContainer = document.createElement('div')
+document.body.append(requestContainer)
+const requestRoot = createRoot(requestContainer)
+await act(async () => {
+  requestRoot.render(
+    React.createElement(View, {
+      useProjection: () => ({
+        ...data,
+        readState: { ...data.readState, presentation: 'missing' },
+        presentation: { state: 'missing', value: null },
+      }),
+      sessionId: 'session-live',
+      t,
+    }),
+  )
+})
+const requestButton = [...requestContainer.querySelectorAll('button')].find(
+  (button) => button.textContent === 'プレゼンテーションを依頼',
+)
+check('a missing presentation offers a request', requestButton !== undefined && requestButton.disabled === false)
+sent.length = 0
+await act(async () => {
+  Simulate.click(requestButton)
+})
+check(
+  'the request goes to this session',
+  sent.length === 1 && sent[0].sessionId === 'session-live',
+)
+check(
+  'the request asks for this response presentation',
+  sent.length === 1 && sent[0].message.includes('この応答のプレゼンテーション'),
+)
+
 const dashboardNode = byLabel('dashboard')
 await fire(dashboardNode, new dom.window.MouseEvent('click', { bubbles: true }))
 check('click opens the node detail', text().includes('人間が数秒で次の一手を判断できる材料を表示する。'))

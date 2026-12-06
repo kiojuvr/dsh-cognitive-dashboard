@@ -7,10 +7,16 @@
 # (Cognition).
 #
 # The dashboard reads the model graph, the findings ledger, and the session's
-# own presentation call. It writes nothing: the presentation is the response's
-# tool call, folded from the session log. Nothing is stored in the DSH home.
+# own assistant messages. It writes nothing: the presentation is part of the
+# response text (one cognitive-presentation block), folded from the session log.
+# Nothing is stored in the DSH home.
 
 - insert:
     - id: cognitive-dashboard
       name: '@kioju/dsh-cognitive-dashboard'
-      config: {}
+      config:
+        # always (default): every response ends with a cognitive-presentation
+        # block. auto: only when the agent judges it worth the human's
+        # judgment. off: no block. The block is part of the response, not a tool
+        # call; the chat hides it and draws the card after the answer.
+        presentationMode: always

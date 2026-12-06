@@ -24,15 +24,47 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { findProjectRoot } from '@kioju/dsh-cognitive-core'
 import {
-  PRESENTATION_INSTRUCTION,
   emptyPresentationState,
   foldPresentation,
+  presentationInstruction,
   presentationView,
-  registerPresentationTool,
 } from './presentation.js'
 
 export const name = 'cognitive-dashboard'
-export const inject = ['sessionProjections', 'tools', 'systemPrompt']
+export const inject = ['sessionProjections', 'systemPrompt']
+
+/** How the presentation block is requested of the model (D115). */
+export const PRESENTATION_MODES = ['always', 'auto', 'off']
+
+/**
+ * Standard Schema validator for the bundle config; Cordis calls
+ * `Config['~standard'].validate`.
+ */
+export const Config = {
+  '~standard': {
+    version: 1,
+    vendor: 'dsh-cognitive-dashboard',
+    validate(raw) {
+      if (raw === undefined || raw === null) return { value: { presentationMode: 'always' } }
+      if (typeof raw !== 'object' || Array.isArray(raw)) {
+        return { issues: [{ message: 'config must be an object', path: [] }] }
+      }
+      const mode = raw.presentationMode
+      if (mode === undefined) return { value: { presentationMode: 'always' } }
+      if (!PRESENTATION_MODES.includes(mode)) {
+        return {
+          issues: [
+            {
+              message: `presentationMode must be one of ${PRESENTATION_MODES.join(', ')}`,
+              path: ['presentationMode'],
+            },
+          ],
+        }
+      }
+      return { value: { presentationMode: mode } }
+    },
+  },
+}
 
 const FINDINGS_FILE = '.dsh/cognitive-findings/findings.json'
 const STALE_DAYS = 14
@@ -627,16 +659,20 @@ function snapshot(root, modelOf, presentationState) {
   }
 }
 
-export async function apply(ctx) {
+export async function apply(ctx, rawConfig) {
   // The model plugin may be composed after this one (or not at all), so the
   // service is looked up per read, not captured at apply time.
   const modelOf = () => (typeof ctx.get === 'function' ? ctx.get('cognitiveGraph') : undefined)
-  // The presentation tool writes nothing: its call is the record (D114).
-  registerPresentationTool(ctx)
+  // The presentation is part of the response text, so this plugin registers no
+  // tool (D115); the instruction's mode is the only knob.
+  const mode =
+    rawConfig !== null && typeof rawConfig === 'object' && PRESENTATION_MODES.includes(rawConfig.presentationMode)
+      ? rawConfig.presentationMode
+      : 'always'
   ctx.systemPrompt.section({
     name: 'cognitive-dashboard:presentation',
     order: 902,
-    text: PRESENTATION_INSTRUCTION,
+    text: presentationInstruction(mode),
   })
   const definition = {
     key: 'dashboard',
