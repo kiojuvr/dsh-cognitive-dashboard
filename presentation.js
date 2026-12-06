@@ -177,6 +177,11 @@ export function parsePresentationInput(raw) {
   }
   const proposal = clean(raw.proposal, 4000)
   const notes = clean(raw.notes, 4000)
+  // The criterion the response optimized for — especially the implicit one it
+  // did not question — and the proposal under a different criterion. These are
+  // what lower the barrier to metacognitive intervention (D117).
+  const criterion = clean(raw.criterion, 300)
+  const underOtherCriterion = clean(raw.underOtherCriterion, 1000)
   return {
     ok: true,
     warnings,
@@ -184,6 +189,8 @@ export function parsePresentationInput(raw) {
       title,
       problem,
       status: raw.status ?? 'open',
+      ...(criterion === undefined ? {} : { criterion }),
+      ...(underOtherCriterion === undefined ? {} : { underOtherCriterion }),
       ...(proposal === undefined ? {} : { proposal }),
       assumptions: cleanList(raw.assumptions, MAX_LIST_ITEMS, 400),
       consequences: cleanList(raw.consequences, MAX_LIST_ITEMS, 400),
@@ -325,12 +332,16 @@ export function presentationView(latest) {
   if (title === undefined || problem === undefined) return null
   const proposal = clean(latest.proposal, 4000)
   const notes = clean(latest.notes, 4000)
+  const criterion = clean(latest.criterion, 300)
+  const underOtherCriterion = clean(latest.underOtherCriterion, 1000)
   return {
     revision: Number.isInteger(latest.revision) && latest.revision > 0 ? latest.revision : 1,
     turn: Number.isInteger(latest.turn) && latest.turn >= 0 ? latest.turn : 0,
     status: STATUSES.includes(latest.status) ? latest.status : 'open',
     title,
     problem,
+    ...(criterion === undefined ? {} : { criterion }),
+    ...(underOtherCriterion === undefined ? {} : { underOtherCriterion }),
     ...(proposal === undefined ? {} : { proposal }),
     assumptions: cleanList(latest.assumptions, MAX_LIST_ITEMS, 400),
     consequences: cleanList(latest.consequences, MAX_LIST_ITEMS, 400),
@@ -361,10 +372,11 @@ export function presentationInstruction(mode = 'always') {
     when,
     'It is part of the response, not a separate tool call: one fenced `cognitive-presentation` block holding a single JSON object.',
     'Aim the directions at changing the evaluation scope or axis — for the human and for you — rather than reinforcing the current objective; that is why the presentation is always on.',
-    'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
+    'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: criterion, underOtherCriterion, proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
+    'Name the criterion this response optimized for in `criterion`, including the implicit one you did not question; when another criterion is plausible, say what the proposal would be under it in `underOtherCriterion`. The card shows both, so the human can judge the premise without reading the whole response.',
     'Example:',
     '```cognitive-presentation',
-    '{"title":"Short name","problem":"What the human is asked to judge","proposal":"The direction, and why","assumptions":["A premise the human can challenge"],"consequences":["What follows if taken"],"uncertainties":["What is unknown"],"evidence":[{"kind":"file","ref":"path"}],"suggestions":[{"text":"Should the scope be wider?","kind":"scope"},{"text":"Is another criterion better?","kind":"criterion"}]}',
+    '{"title":"Short name","problem":"What the human is asked to judge","criterion":"The implicit criterion this response optimized for","underOtherCriterion":"What the proposal becomes under a different criterion, and which one","proposal":"The direction, and why","assumptions":["A premise the human can challenge"],"consequences":["What follows if taken"],"uncertainties":["What is unknown"],"evidence":[{"kind":"file","ref":"path"}],"suggestions":[{"text":"Should the scope be wider?","kind":"scope"},{"text":"Is another criterion better?","kind":"criterion"}]}',
     '```',
     'Do not treat it as an approval gate: the human may ignore it, answer in the chat, or redirect the work. Do not repeat the same presentation in a later response to refresh the tab; update it only when the understanding changes.',
   ].join('\n')

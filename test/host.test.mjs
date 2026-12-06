@@ -308,6 +308,8 @@ test('a missing block, a missing service and a failed read stay apart', async ()
 const PRESENTATION_INPUT = {
   title: 'Where should the presentation live?',
   problem: 'The response needs a summary the human can understand and question.',
+  criterion: 'The response is judged by whether the feature works.',
+  underOtherCriterion: 'Under a decision-impact criterion, the priority changes.',
   proposal: 'Let the response carry it as a fenced block.',
   assumptions: ['The session log is the response record'],
   consequences: ['The tab shows only this session'],
@@ -387,6 +389,8 @@ test('a response block becomes this turn presentation', async () => {
   assert.equal(view.presentation.value.problem, PRESENTATION_INPUT.problem)
   assert.equal(view.presentation.value.revision, 1)
   assert.equal(view.presentation.value.turn, 1)
+  assert.equal(view.presentation.value.criterion, PRESENTATION_INPUT.criterion)
+  assert.equal(view.presentation.value.underOtherCriterion, PRESENTATION_INPUT.underOtherCriterion)
   assert.equal(view.presentation.value.suggestions[0].kind, 'scope')
   assert.equal(view.presentations['1'].title, PRESENTATION_INPUT.title)
 })
@@ -470,6 +474,7 @@ test('the instruction follows the configured mode', async () => {
   const alwaysContext = always.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')
   assert.match(alwaysContext.text({}), /End every response/)
   assert.match(alwaysContext.text({}), /evaluation scope or axis/)
+  assert.match(alwaysContext.text({}), /underOtherCriterion/)
 
   const auto = await hostWith(undefined, { presentationMode: 'auto' })
   const autoContext = auto.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')

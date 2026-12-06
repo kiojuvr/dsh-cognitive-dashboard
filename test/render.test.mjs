@@ -260,6 +260,8 @@ const PRESENTATION = {
   status: 'open',
   title: 'プレゼンテーションの置き場所',
   problem: 'dashboard は読み取り専用で、置き場所がない。',
+  criterion: '機能が動くことで評価していた。',
+  underOtherCriterion: '判断が変わったかで評価すると、優先順位が変わる。',
   proposal: 'dashboard が1つの文書を持ち、1つのツールだけが書く。',
   assumptions: ['graph は長期の知識に使う'],
   consequences: ['書き手が1つ増える'],
@@ -456,6 +458,11 @@ check(
   'the tail shows this response presentation',
   tailContainer.textContent.includes(PRESENTATION.title) &&
     tailContainer.textContent.includes(PRESENTATION.problem),
+)
+check(
+  'the tail shows the implicit criterion and the alternative',
+  tailContainer.textContent.includes(PRESENTATION.criterion) &&
+    tailContainer.textContent.includes(PRESENTATION.underOtherCriterion),
 )
 check(
   'the tail has the same directions',

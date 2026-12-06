@@ -156,6 +156,8 @@ window.__ModuleLoader__.load({
       'dash.presentation.revision': 'rev {n}',
       'dash.presentation.settled': 'settled',
       'dash.presentation.problem': 'Problem',
+      'dash.presentation.criterion': 'Implicit criterion',
+      'dash.presentation.underOtherCriterion': 'Under another criterion',
       'dash.presentation.proposal': 'Proposal',
       'dash.presentation.assumptions': 'Assumptions',
       'dash.presentation.consequences': 'Consequences',
@@ -296,6 +298,8 @@ window.__ModuleLoader__.load({
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '已结',
       'dash.presentation.problem': '问题',
+      'dash.presentation.criterion': '隐含标准',
+      'dash.presentation.underOtherCriterion': '换一个标准',
       'dash.presentation.proposal': '提案',
       'dash.presentation.assumptions': '前提',
       'dash.presentation.consequences': '后果',
@@ -437,6 +441,8 @@ window.__ModuleLoader__.load({
       'dash.presentation.revision': '第 {n} 版',
       'dash.presentation.settled': '決着',
       'dash.presentation.problem': '問題',
+      'dash.presentation.criterion': '暗黙の基準',
+      'dash.presentation.underOtherCriterion': '別の基準では',
       'dash.presentation.proposal': '提案',
       'dash.presentation.assumptions': '前提',
       'dash.presentation.consequences': '帰結',
@@ -1398,10 +1404,24 @@ window.__ModuleLoader__.load({
             ),
           ]),
         )
+        if (typeof value.criterion === 'string' && value.criterion !== '') {
+          blocks.push(
+            h(PresentationBlock, { key: 'criterion', label: t('dash.presentation.criterion') }, [
+              h('p', { key: 'p', style: styles.presentationText }, value.criterion),
+            ]),
+          )
+        }
         if (typeof value.proposal === 'string' && value.proposal !== '') {
           blocks.push(
             h(PresentationBlock, { key: 'proposal', label: t('dash.presentation.proposal') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.proposal),
+            ]),
+          )
+        }
+        if (typeof value.underOtherCriterion === 'string' && value.underOtherCriterion !== '') {
+          blocks.push(
+            h(PresentationBlock, { key: 'underOtherCriterion', label: t('dash.presentation.underOtherCriterion') }, [
+              h('p', { key: 'p', style: styles.presentationText }, value.underOtherCriterion),
             ]),
           )
         }

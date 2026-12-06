@@ -45,7 +45,14 @@ the session log already holds every response, and the card is a projection of it
 The presentation is free text with optional sections — problem, proposal,
 assumptions, consequences, uncertainties, evidence, notes — rather than a fixed
 report template, because a rigid template would shape the question instead of
-describing it. Two to five directions follow. They are checkboxes, not prose:
+describing it. It also names the criterion the response optimized for (including
+the implicit one) and what the proposal would be under another criterion. That
+is the barrier the human pointed at: at the start of drift everything looks
+right, the criterion is unspoken, and the detailed response leaves no room to
+intervene. Naming the criterion and the alternative lowers that barrier without
+adding a second report.
+
+Two to five directions follow. They are checkboxes, not prose:
 the reader can select several, add a question in their own words, and send the
 result to the main chat as their own message. The message is composed from the
 title and the selected direction texts verbatim, so nothing is paraphrased
