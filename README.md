@@ -36,7 +36,7 @@ The effect on drift is not measured. What is verified is the mechanism: the reco
 
 - A **Cognition** tab (認知 in Japanese, 认知 in Chinese) next to Chat and Trajectory.
 - Five sections, top to bottom: the objective tree, the current task and the other open work, cognitive-frame settings, open findings, the recall block.
-- A **cognitive-frame card** at the end of each response that published one, with the directions and the send action. The tab holds the settings (mode, latest revision, request), not a second card.
+- A **cognitive-frame card** at the end of each response that published one, with the directions and the send action. The tab holds the on/off setting and one line of explanation.
 - The dashboard writes no ledger: the frame is part of the response text, folded from the session log. It adds no command rows to the conversation.
 - The tree and the recall block come from `@kioju/dsh-cognitive-model`; findings come from the findings ledger, so they still show if the model is not installed.
 - Reload the page after installing or updating: the browser half ships with the package.
@@ -101,7 +101,7 @@ The first objective is the only manual bootstrap. After that, the recall block c
 
 1. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
 2. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
-3. **Cognitive-frame settings** — the mode (on / off), the latest revision and turn, and a request button. The card itself is in the chat.
+3. **Cognitive-frame settings** — the mode (on / off) and one line of explanation. The card itself is in the chat.
 4. **Open findings** — priority order, kind, age, status, staleness.
 5. **Recall block** — the text the model received, verbatim.
 
@@ -113,7 +113,7 @@ When a response contains something worth understanding or judging — a decision
 
 The card states what is being judged, what the agent proposes, what it is assuming, what follows, what it does not know, and what it saw. It also names the **criterion the response optimized for** — including the implicit one — and what the proposal would be under a different criterion, so the premise can be judged without reading the whole response. Under it are two to five **directions to explore**, meant to differ in evaluation scope, evaluation criterion, or problem formulation rather than to be more options inside the same line of thought. Tick one or more, add a question of your own if the directions miss what you want to ask, and **Send** delivers your message to the main chat as your own turn.
 
-The **Cognition** tab's cognitive-frame section is settings, not a second card: the mode (on / off), the latest revision, and a request button. Changing the mode there applies to this workspace; the choice is stored in `.dsh/cognitive-dashboard/settings.json`. The cards stay in the chat, and the tab is not a history.
+The **Cognition** tab's cognitive-frame section is settings, not a second card: the mode (on / off) and one line of explanation. Changing the mode there applies to this workspace; the choice is stored in `.dsh/cognitive-dashboard/settings.json`. The cards stay in the chat, and the tab is not a history.
 
 ### The objective tree
 

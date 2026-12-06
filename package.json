@@ -1,6 +1,6 @@
 {
   "name": "@kioju/dsh-cognitive-dashboard",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A user-facing dashboard for the cognitive layer: each response's presentation, the objective tree, the current task, findings, and the recall block a session starts from.",
   "type": "module",
   "main": "index.js",

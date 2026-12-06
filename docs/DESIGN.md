@@ -16,17 +16,16 @@ is read-only: it does not judge the work or block progress.
 
 | Order | Section | Purpose |
 |---|---|---|
-| 1 | Presentation settings | Chooses the mode, reports the latest revision, and requests one. The card itself is in the chat. |
-| 2 | Objective tree | Shows how components support objectives and which branch contains the current work. |
-| 3 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
+| 1 | Objective tree | Shows how components support objectives and which branch contains the current work. |
+| 2 | Current task and other open work | Shows the tasks relevant to the next decision. If text is truncated, the tooltip provides the full text. |
+| 3 | Cognitive-frame settings | Chooses on/off and explains the card in one line. The card itself is in the chat. |
 | 4 | Open findings | Lists findings by priority and shows their kind, age, and staleness. |
 | 5 | Recall block | Shows the text the model plugin supplies to the session, preserving indentation and line breaks. |
 
-The presentation comes first because it is the one part of the view that changes
-the agent's behavior. The tab does not repeat the card: the card belongs to the
-response in the chat, and the tab holds the settings (mode, latest revision, and
-a request button). Showing the same card twice was the redundancy the human
-pointed out on 2026-12-06.
+The objective comes first because it is the whole the rest decomposes. The tab
+does not repeat the card: the card belongs to the response in the chat, and the
+tab holds only the mode and one line of explanation. Showing the same card twice
+was the redundancy the human pointed out on 2026-12-06.
 
 The tab label is the visible title. A visually hidden `h1` preserves the
 heading for screen readers without repeating it on the page. The detail panel
@@ -105,9 +104,9 @@ the block on every response, `off` removes it. There is no "when needed":
 deciding that a response deserves the review is itself a judgment made inside
 the frame that may be drifting, so the agent cannot reliably make it (D117).
 The mode is a workspace setting changed from the tab through the host
-`/presentation` command; the default comes from the bundle config. The tab's
-request button sends an ordinary user message when a response has no
-presentation; there is no separate request API.
+`/presentation` command; the default comes from the bundle config. The tab
+holds only the on/off choice and one line of explanation; it does not duplicate
+the card.
 
 `on` is the default because the directions are not only a reminder of the
 objective: they actively change the evaluation scope or axis for both readers.

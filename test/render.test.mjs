@@ -404,21 +404,23 @@ check(
     byLabel('objective').getAttribute('aria-level') === '1',
 )
 
-// D116: the tab's presentation section is settings, not a second card. The
-// card belongs to the response in the chat; the mode changes through the host
-// command so the setting and its display cannot disagree.
+// D118: the tab's cognitive-frame section is one line and the on/off choice.
+// The card belongs to the response in the chat; there is no request button.
 check(
   'the cognitive frame section is settings',
   text().includes('認知フレーム') &&
-    text().includes('ここはその設定です') &&
+    text().includes('チャット応答の末尾に探索カードを表示します。') &&
     !text().includes('プレゼンテーションの置き場所'),
 )
-check('the latest state is reported', text().includes('最新: 第2版 · ターン6'))
 const modeInputs = [...container.querySelectorAll('input[type="radio"]')]
 check('the mode has two choices', modeInputs.length === 2)
 const onInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('有効'))
 check('the current mode is selected', onInput?.checked === true)
 const offInput = modeInputs.find((input) => input.closest('label')?.textContent.includes('無効'))
+check(
+  'the request button is gone',
+  [...container.querySelectorAll('button')].every((button) => button.textContent !== '依頼'),
+)
 commands.length = 0
 await act(async () => {
   Simulate.change(offInput, { target: { checked: true } })
@@ -538,39 +540,6 @@ await act(async () => {
   )
 })
 check('the block does not render as text', fenceContainer.textContent === '')
-
-const requestContainer = document.createElement('div')
-document.body.append(requestContainer)
-const requestRoot = createRoot(requestContainer)
-await act(async () => {
-  requestRoot.render(
-    React.createElement(View, {
-      useProjection: () => ({
-        ...data,
-        readState: { ...data.readState, presentation: 'missing' },
-        presentation: { state: 'missing', value: null },
-      }),
-      sessionId: 'session-live',
-      t,
-    }),
-  )
-})
-const requestButton = [...requestContainer.querySelectorAll('button')].find(
-  (button) => button.textContent === '依頼',
-)
-check('a missing presentation offers a request', requestButton !== undefined && requestButton.disabled === false)
-sent.length = 0
-await act(async () => {
-  Simulate.click(requestButton)
-})
-check(
-  'the request goes to this session',
-  sent.length === 1 && sent[0].sessionId === 'session-live',
-)
-check(
-  'the request asks for this response presentation',
-  sent.length === 1 && sent[0].message.includes('この応答の認知フレーム'),
-)
 
 const dashboardNode = byLabel('dashboard')
 await fire(dashboardNode, new dom.window.MouseEvent('click', { bubbles: true }))
@@ -713,7 +682,7 @@ check(
 )
 check(
   'a missing presentation is not drawn as a card',
-  emptyContainer.textContent.includes('まだありません') &&
+  emptyContainer.textContent.includes('チャット応答の末尾に探索カードを表示します。') &&
     emptyContainer.querySelectorAll('input[type="checkbox"]').length === 0,
 )
 

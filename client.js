@@ -142,6 +142,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.requested': 'Requested',
       'dash.presentation.request.message': 'Please include the cognitive frame for this response.',
       'dash.settings.definition': 'The card belongs to each response in the chat. These are its settings.',
+      'dash.settings.description': 'Show the exploration card at the end of each chat response.',
       'dash.settings.mode': 'Mode',
       'dash.settings.on': 'Enabled',
       'dash.settings.on.hint': 'Every response ends with a card.',
@@ -282,6 +283,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.requested': '已请求',
       'dash.presentation.request.message': '请给出这次回复的认知框架。',
       'dash.settings.definition': '卡片出现在对话中每次回复的末尾。这里是它的设置。',
+      'dash.settings.description': '在每次对话回复的末尾显示探索卡片。',
       'dash.settings.mode': '模式',
       'dash.settings.on': '开启',
       'dash.settings.on.hint': '每次回复末尾给出卡片。',
@@ -423,6 +425,7 @@ window.__ModuleLoader__.load({
       'dash.presentation.requested': '依頼しました',
       'dash.presentation.request.message': 'この応答の認知フレームを出してください。',
       'dash.settings.definition': 'カードはチャットの各応答の末尾に出ます。ここはその設定です。',
+      'dash.settings.description': 'チャット応答の末尾に探索カードを表示します。',
       'dash.settings.mode': 'モード',
       'dash.settings.on': '有効',
       'dash.settings.on.hint': '毎応答の末尾にカードを出します。',
@@ -790,14 +793,6 @@ window.__ModuleLoader__.load({
         lineHeight: '14px',
       },
       presentationBody: { display: 'flex', flexDirection: 'column', gap: '8px' },
-      // The fields use the card's horizontal space: two columns when the card
-      // is wide, one when it is not (auto-fit).
-      presentationFields: {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-        gap: '8px 14px',
-        alignItems: 'start',
-      },
       presentationCompact: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 },
       presentationTextClamped: {
         display: '-webkit-box',
@@ -1124,24 +1119,18 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The tab's presentation section is settings, not a second card (D116).
-     *
-     * The card belongs to the response in the chat. Here the human chooses the
-     * mode, requests a presentation when one is missing, and sees the latest
-     * state. The mode is changed through the host `/presentation` command, so
-     * the setting and its display cannot disagree.
+     * The tab's cognitive-frame section: one line of explanation and the on/off
+     * choice (D118). The card belongs to the response in the chat, so there is
+     * no request button and no copy of the card here.
      */
-    function PresentationSettings({ presentation, mode, t, sessionId, commandsOf }) {
+    function PresentationSettings({ mode, t, sessionId, commandsOf }) {
       const [current, setCurrent] = React.useState(mode)
       const [saving, setSaving] = React.useState(false)
-      const [requested, setRequested] = React.useState(false)
       const [error, setError] = React.useState('')
 
       React.useEffect(() => {
         setCurrent(mode)
       }, [mode])
-
-      const value = presentation !== null && typeof presentation === 'object' ? presentation.value : undefined
 
       const change = async (next) => {
         if (saving || next === current) return
@@ -1173,47 +1162,10 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const request = async () => {
-        if (saving) return
-        setSaving(true)
-        setError('')
-        setRequested(false)
-        try {
-          if (typeof sessionId !== 'string' || sessionId === '' || rootSessions === undefined) {
-            throw new Error(t('dash.presentation.nosession'))
-          }
-          const scope = rootSessions.scope(sessionId)
-          const conversation = scope === undefined ? undefined : scope.get('conversation')
-          if (conversation === null || conversation === undefined || typeof conversation.send !== 'function') {
-            throw new Error(t('dash.presentation.nosession'))
-          }
-          await conversation.send(t('dash.presentation.request.message'))
-          setRequested(true)
-        } catch (cause) {
-          const message = cause instanceof Error ? cause.message : String(cause)
-          setError(
-            message === t('dash.presentation.nosession')
-              ? message
-              : phrase(t, 'dash.presentation.failed', { message }),
-          )
-        } finally {
-          setSaving(false)
-        }
-      }
-
       const modes = [
-        ['on', 'dash.settings.on', 'dash.settings.on.hint'],
-        ['off', 'dash.settings.off', 'dash.settings.off.hint'],
+        ['on', 'dash.settings.on'],
+        ['off', 'dash.settings.off'],
       ]
-      const latest =
-        value === undefined || value === null
-          ? t('dash.settings.none')
-          : phrase(t, 'dash.settings.latest', {
-              revision: value.revision,
-              turn: value.turn,
-            })
-
-      const currentHint = modes.find(([id]) => id === current)?.[2]
 
       return h(
         'section',
@@ -1222,52 +1174,31 @@ window.__ModuleLoader__.load({
           'div',
           { style: styles.sectionHead },
           h('h2', { id: 'presentation-settings-heading', style: styles.sectionTitle }, t('dash.presentation')),
-          h('span', { style: styles.sectionCount }, latest),
         ),
-        h('div', { style: styles.presentationHint }, t('dash.settings.definition')),
+        h('div', { style: styles.presentationHint }, t('dash.settings.description')),
         h(
           'div',
-          { style: styles.settingsBar },
-          h(
-            'div',
-            { style: styles.settingsModes, role: 'radiogroup', 'aria-label': t('dash.settings.mode') },
-            h('span', { style: styles.presentationLabel }, t('dash.settings.mode')),
-            ...modes.map(([id, label]) =>
-              h(
-                'label',
-                { key: id, style: styles.settingsChoice },
-                h('input', {
-                  type: 'radio',
-                  name: 'presentation-mode',
-                  checked: current === id,
-                  disabled: saving,
-                  onChange: () => {
-                    void change(id)
-                  },
-                  style: styles.suggestionCheck,
-                }),
-                h('span', { style: styles.suggestionText }, t(label)),
-              ),
+          { style: styles.settingsModes, role: 'radiogroup', 'aria-label': t('dash.settings.mode') },
+          ...modes.map(([id, label]) =>
+            h(
+              'label',
+              { key: id, style: styles.settingsChoice },
+              h('input', {
+                type: 'radio',
+                name: 'presentation-mode',
+                checked: current === id,
+                disabled: saving,
+                onChange: () => {
+                  void change(id)
+                },
+                style: styles.suggestionCheck,
+              }),
+              h('span', { style: styles.suggestionText }, t(label)),
             ),
           ),
-          h(
-            'button',
-            {
-              type: 'button',
-              onClick: request,
-              disabled: saving,
-              style: saving
-                ? { ...styles.sendButton, ...styles.sendButtonDisabled }
-                : styles.sendButton,
-            },
-            t('dash.presentation.request'),
-          ),
         ),
-        currentHint === undefined ? null : h('div', { style: styles.presentationHint }, t(currentHint)),
         saving ? h('div', { style: styles.sendStatus, role: 'status' }, t('dash.settings.saving')) : null,
-        requested ? h('div', { style: styles.sendStatus, role: 'status' }, t('dash.presentation.requested')) : null,
         error !== '' ? h('div', { style: styles.sendError, role: 'alert' }, error) : null,
-        h('div', { style: styles.presentationHint }, t('dash.settings.requestHint')),
       )
     }
 
@@ -1385,12 +1316,7 @@ window.__ModuleLoader__.load({
           ),
         )
       } else {
-        // Header lines, then the fields in a responsive grid (the card is wide
-        // in the chat, so a vertical stack wastes the horizontal space), then
-        // the controls that span the full width.
         const blocks = []
-        const fields = []
-        const controls = []
         blocks.push(
           h(
             'div',
@@ -1404,7 +1330,7 @@ window.__ModuleLoader__.load({
           ),
         )
         blocks.push(h('div', { key: 'title', style: styles.presentationTitle }, value.title))
-        fields.push(
+        blocks.push(
           h(PresentationBlock, { key: 'problem', label: t('dash.presentation.problem') }, [
             h(
               'p',
@@ -1420,21 +1346,21 @@ window.__ModuleLoader__.load({
           ]),
         )
         if (typeof value.criterion === 'string' && value.criterion !== '') {
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key: 'criterion', label: t('dash.presentation.criterion') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.criterion),
             ]),
           )
         }
         if (typeof value.proposal === 'string' && value.proposal !== '') {
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key: 'proposal', label: t('dash.presentation.proposal') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.proposal),
             ]),
           )
         }
         if (typeof value.underOtherCriterion === 'string' && value.underOtherCriterion !== '') {
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key: 'underOtherCriterion', label: t('dash.presentation.underOtherCriterion') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.underOtherCriterion),
             ]),
@@ -1447,13 +1373,13 @@ window.__ModuleLoader__.load({
         ]) {
           const items = Array.isArray(value[key]) ? value[key] : []
           if (items.length === 0) continue
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key, label: t(label) }, [h(PresentationTextList, { key: 'l', items })]),
           )
         }
         const evidence = Array.isArray(value.evidence) ? value.evidence : []
         if (evidence.length > 0) {
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key: 'evidence', label: t('dash.presentation.evidence') }, [
               h(
                 'ul',
@@ -1471,7 +1397,7 @@ window.__ModuleLoader__.load({
           )
         }
         if (typeof value.notes === 'string' && value.notes !== '') {
-          fields.push(
+          blocks.push(
             h(PresentationBlock, { key: 'notes', label: t('dash.presentation.notes') }, [
               h('p', { key: 'p', style: styles.presentationText }, value.notes),
             ]),
@@ -1480,7 +1406,7 @@ window.__ModuleLoader__.load({
 
         const directionsId = `${uid}-directions`
         const questionId = `${uid}-question`
-        controls.push(
+        blocks.push(
           h(
             'div',
             { key: 'directions', style: styles.presentationBlock },
@@ -1559,13 +1485,7 @@ window.__ModuleLoader__.load({
             error !== '' ? h('span', { style: styles.sendError, role: 'alert' }, error) : null,
           ),
         )
-        body = h(
-          'div',
-          { style: styles.presentationBody },
-          ...blocks,
-          fields.length > 0 ? h('div', { style: styles.presentationFields }, fields) : null,
-          ...controls,
-        )
+        body = h('div', { style: styles.presentationBody }, blocks)
       }
 
       return h(
@@ -2804,7 +2724,6 @@ window.__ModuleLoader__.load({
           t,
         }),
         h(PresentationSettings, {
-          presentation: data.presentation,
           mode: data.presentationMode ?? 'on',
           t,
           sessionId: sessionIdOf(props),
