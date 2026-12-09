@@ -469,6 +469,14 @@ test('the parser refuses a block with fewer than two directions', () => {
   )
 })
 
+test('an unknown status is ignored, not a reason to drop the card', () => {
+  const block = extractPresentationBlock(
+    responseWith({ ...PRESENTATION_INPUT, status: 'resolved' }),
+  )
+  assert.equal(block?.status, 'open')
+  assert.match(presentationInstruction('on'), /status.*open.*settled/)
+})
+
 test('the instruction follows the configured mode', async () => {
   const on = await hostWith(undefined)
   const onContext = on.contexts.find((context) => context.name === 'cognitive-dashboard:presentation')

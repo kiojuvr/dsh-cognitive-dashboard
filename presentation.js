@@ -183,10 +183,15 @@ export function parsePresentationInput(raw) {
         'they should differ in evaluation scope, evaluation criterion, or problem formulation',
     }
   }
-  if (raw.status !== undefined && !STATUSES.includes(raw.status)) {
-    return { ok: false, error: `status must be one of ${STATUSES.join(', ')}` }
-  }
   const warnings = []
+  // `status` is optional. A value outside the vocabulary is a mistake in an
+  // optional field, not a reason to drop the card: keep the card and say what
+  // was ignored, the same treatment an unknown suggestion kind gets.
+  let status = 'open'
+  if (raw.status !== undefined) {
+    if (STATUSES.includes(raw.status)) status = raw.status
+    else warnings.push(`status must be one of ${STATUSES.join(', ')}; using "open"`)
+  }
   const kinds = new Set(suggestions.map((suggestion) => suggestion.kind ?? 'other'))
   if (suggestions.length >= 3 && kinds.size === 1) {
     warnings.push(
@@ -207,7 +212,7 @@ export function parsePresentationInput(raw) {
     input: {
       title,
       problem,
-      status: raw.status ?? 'open',
+      status,
       ...(criterion === undefined ? {} : { criterion }),
       ...(underOtherCriterion === undefined ? {} : { underOtherCriterion }),
       ...(proposal === undefined ? {} : { proposal }),
@@ -388,7 +393,7 @@ export function presentationInstruction(mode = 'on') {
     "End every response with the block below, so the human can read the response's presentation at a glance.",
     'It is part of the response, not a separate tool call: one fenced `cognitive-presentation` block holding a single JSON object.',
     'Aim the directions at changing the evaluation scope or axis — for the human and for you — rather than reinforcing the current objective; that is why the presentation is always on.',
-    'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: criterion, underOtherCriterion, proposal, assumptions, consequences, uncertainties, evidence, status, notes.',
+    'Required: title, problem, and two to five suggestions that differ in evaluation scope, criterion, or problem formulation — not more options inside the current plan. Optional: criterion, underOtherCriterion, proposal, assumptions, consequences, uncertainties, evidence, status (`open` or `settled`, default `open`), notes.',
     'Name the criterion this response optimized for in `criterion`, including the implicit one you did not question; when another criterion is plausible, say what the proposal would be under it in `underOtherCriterion`. The card shows both, so the human can judge the premise without reading the whole response.',
     'Example:',
     '```cognitive-presentation',
