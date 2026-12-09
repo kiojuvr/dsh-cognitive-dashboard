@@ -686,6 +686,35 @@ check(
     emptyContainer.querySelectorAll('input[type="checkbox"]').length === 0,
 )
 
+// A ready graph with no objective offers the next action; a missing graph does
+// not, because telling the reader to chat would be wrong when the model plugin
+// is absent or the graph is unreadable.
+const readyEmptyContainer = document.createElement('div')
+document.body.append(readyEmptyContainer)
+const readyEmptyRoot = createRoot(readyEmptyContainer)
+await act(async () => {
+  readyEmptyRoot.render(
+    React.createElement(View, {
+      useProjection: () => ({
+        ...data,
+        objective: { root: null, nodes: [], currentPath: [] },
+        currentTask: null,
+        remaining: [],
+      }),
+      t,
+    }),
+  )
+})
+check(
+  'a ready graph with no objective says what to do next',
+  readyEmptyContainer.textContent.includes('チャットで目的を伝えると') &&
+    readyEmptyContainer.textContent.includes('チャットで作業を頼むと'),
+)
+check(
+  'a missing graph does not offer the next action',
+  !emptyContainer.textContent.includes('チャットで目的を伝えると'),
+)
+
 // The recall block card (D108): the text a session starts from, verbatim.
 check('the recall block card is drawn', text().includes('想起ブロック'))
 check(

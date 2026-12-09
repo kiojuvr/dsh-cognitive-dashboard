@@ -342,15 +342,6 @@ function graphTreeView(graph, findings, root) {
   const treeIds = new Set(treeNodes.map((node) => node.id))
   const tasks = nodes.filter((node) => node.type === 'task').sort(newestNodeFirst)
 
-  // Active tasks that serve a node, directly or through a means node: a task
-  // counts for its own node and for every objective above it (D88).
-  const taskCounts = new Map()
-  for (const task of tasks) {
-    for (const step of pathOf(task.id)) {
-      taskCounts.set(step, (taskCounts.get(step) ?? 0) + 1)
-    }
-  }
-
   const currentTaskNode = byId.get('task/current') ?? tasks[0]
   const currentPath =
     currentTaskNode === undefined

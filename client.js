@@ -48,7 +48,9 @@ window.__ModuleLoader__.load({
       'dash.stale': 'stale',
       'dash.noOpen': 'No open findings',
       'dash.noObjective': 'No objective is recorded yet',
+      'dash.noObjective.hint': 'Tell the agent your objective in chat; it records it and it appears here.',
       'dash.noCurrentTask': 'No current task is recorded yet',
+      'dash.noCurrentTask.hint': 'Ask the agent to start work; it records the current task.',
       'dash.remaining': 'Other open work',
       'dash.noRemaining': 'not recorded',
       'dash.noRemaining.hint': 'not recorded — this does not mean nothing else remains',
@@ -192,7 +194,9 @@ window.__ModuleLoader__.load({
       'dash.stale': '滞留',
       'dash.noOpen': '没有未处理的发现',
       'dash.noObjective': '尚未记录目标',
+      'dash.noObjective.hint': '在聊天中告诉代理你的目标，代理记录后会显示在这里。',
       'dash.noCurrentTask': '尚未记录当前任务',
+      'dash.noCurrentTask.hint': '在聊天中让代理开始工作，代理会记录当前任务。',
       'dash.remaining': '其他未完成工作',
       'dash.noRemaining': '未记录',
       'dash.noRemaining.hint': '未记录——并不表示没有其他剩余工作',
@@ -331,7 +335,9 @@ window.__ModuleLoader__.load({
       'dash.stale': '滞留',
       'dash.noOpen': '未対応の finding はありません',
       'dash.noObjective': '目的がまだ記録されていません',
+      'dash.noObjective.hint': 'チャットで目的を伝えると、エージェントが記録し、ここに表示されます。',
       'dash.noCurrentTask': '現在のタスクがまだ記録されていません',
+      'dash.noCurrentTask.hint': 'チャットで作業を頼むと、エージェントが現在のタスクを記録します。',
       'dash.remaining': '他に残っていること',
       'dash.noRemaining': '未記録',
       'dash.noRemaining.hint': '未記録 — 他に残りが無いという意味ではありません',
@@ -2539,7 +2545,14 @@ window.__ModuleLoader__.load({
           root === null ? null : h(Confidence, { value: root.confidence, t }),
         ),
         root === null
-          ? h('div', { style: styles.empty }, emptyText('dash.noObjective'))
+          ? h(
+              React.Fragment,
+              null,
+              h('div', { style: styles.empty }, emptyText('dash.noObjective')),
+              treeState === 'ready'
+                ? h('div', { style: styles.presentationHint }, t('dash.noObjective.hint'))
+                : null,
+            )
           : h(
               React.Fragment,
               null,
@@ -2621,7 +2634,14 @@ window.__ModuleLoader__.load({
                   : null,
               ),
             )
-          : h('div', { style: styles.empty }, emptyText('dash.noCurrentTask')),
+          : h(
+              React.Fragment,
+              null,
+              h('div', { style: styles.empty }, emptyText('dash.noCurrentTask')),
+              treeState === 'ready'
+                ? h('div', { style: styles.presentationHint }, t('dash.noCurrentTask.hint'))
+                : null,
+            ),
         // The other open work is a set of tasks (D84). Absence is still not
         // evidence of completeness: an empty list says what is recorded, not
         // that nothing remains (D66 / D79).
