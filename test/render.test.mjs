@@ -681,14 +681,19 @@ check(
   emptyContainer.textContent.includes('未記録') && !emptyContainer.textContent.includes('✓'),
 )
 check(
+  'a new workspace offers the next action',
+  emptyContainer.textContent.includes('チャットで目的を伝えると') &&
+    emptyContainer.textContent.includes('チャットで作業を頼むと'),
+)
+check(
   'a missing presentation is not drawn as a card',
   emptyContainer.textContent.includes('チャット応答の末尾に探索カードを表示します。') &&
     emptyContainer.querySelectorAll('input[type="checkbox"]').length === 0,
 )
 
-// A ready graph with no objective offers the next action; a missing graph does
-// not, because telling the reader to chat would be wrong when the model plugin
-// is absent or the graph is unreadable.
+// A ready graph with no objective offers the next action. A workspace with the
+// model plugin but no graph file yet also does (that is the new-workspace
+// case); a missing plugin does not, because the action would be wrong there.
 const readyEmptyContainer = document.createElement('div')
 document.body.append(readyEmptyContainer)
 const readyEmptyRoot = createRoot(readyEmptyContainer)
@@ -709,10 +714,6 @@ check(
   'a ready graph with no objective says what to do next',
   readyEmptyContainer.textContent.includes('チャットで目的を伝えると') &&
     readyEmptyContainer.textContent.includes('チャットで作業を頼むと'),
-)
-check(
-  'a missing graph does not offer the next action',
-  !emptyContainer.textContent.includes('チャットで目的を伝えると'),
 )
 
 // The recall block card (D108): the text a session starts from, verbatim.
@@ -847,6 +848,10 @@ await act(async () => {
 check(
   'the objective section names a missing model plugin',
   noTreeContainer.textContent.includes('model プラグインがこのプロファイルに無い'),
+)
+check(
+  'a missing model plugin does not offer the next action',
+  !noTreeContainer.textContent.includes('チャットで目的を伝えると'),
 )
 
 let failed = 0

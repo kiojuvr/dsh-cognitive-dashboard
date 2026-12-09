@@ -2527,6 +2527,11 @@ window.__ModuleLoader__.load({
       // follows the graph's state, not a second ledger.
       const treeState =
         readState?.tree === 'graph' ? 'ready' : readState?.graph === 'error' ? 'error' : 'missing'
+      // The model plugin is present when it can answer, with or without a graph
+      // file yet. Only then can the agent record the objective: a missing
+      // plugin or an unreadable graph gets its own reason, not "chat with the
+      // agent" (a new workspace has no graph until the first write).
+      const modelPresent = readState?.graph === 'ready' || readState?.graph === 'missing'
       const emptyText = (readyText) =>
         treeState === 'error'
           ? t('dash.readError')
@@ -2549,7 +2554,7 @@ window.__ModuleLoader__.load({
               React.Fragment,
               null,
               h('div', { style: styles.empty }, emptyText('dash.noObjective')),
-              treeState === 'ready'
+              modelPresent
                 ? h('div', { style: styles.presentationHint }, t('dash.noObjective.hint'))
                 : null,
             )
@@ -2580,6 +2585,7 @@ window.__ModuleLoader__.load({
     function CurrentTaskSection({ currentTask, remaining, unlinkedTasks, readState, t }) {
       const treeState =
         readState?.tree === 'graph' ? 'ready' : readState?.graph === 'error' ? 'error' : 'missing'
+      const modelPresent = readState?.graph === 'ready' || readState?.graph === 'missing'
       const hasTask = currentTask !== null && currentTask !== undefined
       const tasks = Array.isArray(remaining) ? remaining : []
       const unlinked = typeof unlinkedTasks === 'number' ? unlinkedTasks : 0
@@ -2638,7 +2644,7 @@ window.__ModuleLoader__.load({
               React.Fragment,
               null,
               h('div', { style: styles.empty }, emptyText('dash.noCurrentTask')),
-              treeState === 'ready'
+              modelPresent
                 ? h('div', { style: styles.presentationHint }, t('dash.noCurrentTask.hint'))
                 : null,
             ),
