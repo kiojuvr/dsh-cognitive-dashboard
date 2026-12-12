@@ -189,6 +189,56 @@ test('the tree is drawn from the graph when the model service is present', async
   assert.equal(view.unlinkedTasks, 0)
 })
 
+// D122: the card exists for the human's metacognitive participation, so the
+// session's work since the task was recorded is part of the view. The count
+// starts at the write's result, not at the write call.
+test('the work since the last task write is counted (D122)', async () => {
+  const cwd = workspace()
+  const host = fakeHost({ snapshot: () => graphSnapshot(cwd, GRAPH_NODES, GRAPH_EDGES) })
+  await apply(host.ctx)
+  assert.ok(host.definition, 'the dashboard projection is registered')
+  const call = (name, callId, args) => ({ type: 'tool/call', data: { name, callId, arguments: args } })
+  const result = (callId) => ({ type: 'tool/result', data: { message: { toolCallId: callId } } })
+  let state = host.definition.init({ cwd }, 0)
+  state = host.definition.apply(state, call('pwsh', 'c1', '{}'))
+  state = host.definition.apply(state, result('c1'))
+  state = host.definition.apply(
+    state,
+    call('graph_write', 'c2', JSON.stringify({ nodes: [{ id: 'task/current' }] })),
+  )
+  state = host.definition.apply(state, result('c2'))
+  state = host.definition.apply(state, { type: 'turn/end', data: {} })
+  state = host.definition.apply(state, call('edit', 'c3', '{}'))
+  state = host.definition.apply(state, result('c3'))
+
+  const view = host.definition.wire.view(state)
+  assert.equal(view.work.since, 'task-write')
+  assert.equal(view.work.turns, 1)
+  assert.equal(view.work.toolCalls, 3)
+  assert.equal(view.work.turnsSince, 1)
+  assert.equal(view.work.toolCallsSince, 1)
+})
+
+test('a session with no task write reports its whole work (D122)', async () => {
+  const cwd = workspace()
+  const host = fakeHost({ snapshot: () => graphSnapshot(cwd, GRAPH_NODES, GRAPH_EDGES) })
+  await apply(host.ctx)
+  assert.ok(host.definition, 'the dashboard projection is registered')
+  let state = host.definition.init({ cwd }, 0)
+  state = host.definition.apply(state, {
+    type: 'tool/result',
+    data: { message: { toolCallId: 'c1' } },
+  })
+  state = host.definition.apply(state, { type: 'turn/end', data: {} })
+
+  const view = host.definition.wire.view(state)
+  assert.equal(view.work.since, 'session-start')
+  assert.equal(view.work.turns, 1)
+  assert.equal(view.work.toolCalls, 1)
+  assert.equal(view.work.turnsSince, 1)
+  assert.equal(view.work.toolCallsSince, 1)
+})
+
 test('an unavailable model service draws no tree and says so', async () => {
   const view = await viewOf(undefined, workspace())
   assert.equal(view.readState.tree, 'none')

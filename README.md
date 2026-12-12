@@ -100,7 +100,7 @@ The first objective is the only manual bootstrap. After that, the recall block c
 ### Order
 
 1. **Objective** — the root objective's sentence, its task and finding counts, its acceptance, and the tree.
-2. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; below it, **Other open work**.
+2. **Current task** — the task the graph marks as current, the node it serves, and when it was updated; next to that, this session's work since the record (turns and tool calls); below it, **Other open work**.
 3. **Cognitive-frame settings** — the mode (on / off) and one line of explanation. The card itself is in the chat.
 4. **Open findings** — priority order, kind, age, status, staleness.
 5. **Recall block** — the text the model received, verbatim.
@@ -128,7 +128,7 @@ Tasks are not drawn as tree nodes. They are counted in the size, listed under th
 
 ### Current task and the other open work
 
-The current task is `task/current`; if none is marked, the newest task is shown. The line under it says which node it serves, or `unlinked`. **"not recorded" does not mean nothing remains** — it means nothing was recorded. The same holds for the other open work: the list shows the tasks that were written, not every task that exists.
+The current task is `task/current`; if none is marked, the newest task is shown. Its label is the commitment — what the work is and what done means — and its value is the progress and what remains. The line under it says which node it serves, or `unlinked`. Next to the update time the card shows **this session's work since `task/current` was last written** (turns and tool calls), so the human can read the gap when the record is old but the work has moved. **"not recorded" does not mean nothing remains** — it means nothing was recorded. The same holds for the other open work: the list shows the tasks that were written, not every task that exists.
 
 ### Open findings
 

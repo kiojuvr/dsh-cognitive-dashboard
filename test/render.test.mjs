@@ -292,6 +292,8 @@ const data = {
     createdAt: now,
     updatedAt: now,
   },
+  // D122: the session's work since the task was recorded.
+  work: { turns: 3, toolCalls: 8, since: 'task-write', turnsSince: 2, toolCallsSince: 5 },
   remaining: [],
   unlinkedTasks: 0,
   findings: {
@@ -402,6 +404,10 @@ check(
   'aria-level follows depth',
   byLabel('dashboard').getAttribute('aria-level') === '3' &&
     byLabel('objective').getAttribute('aria-level') === '1',
+)
+check(
+  'the work since the task record is visible',
+  text().includes('このセッション: 最後の記録以降 2ターン・5ツール'),
 )
 
 // D118: the tab's cognitive-frame section is one line and the on/off choice.

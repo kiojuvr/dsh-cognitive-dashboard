@@ -76,6 +76,8 @@ window.__ModuleLoader__.load({
       'dash.ago.minutes': '{n} min ago',
       'dash.ago.hours': '{n} h ago',
       'dash.ago.days': '{n} d ago',
+      'dash.workSince': 'this session: {turns} turns, {tools} tool calls since the last record',
+      'dash.workNoRecord': 'this session: no record ({turns} turns, {tools} tool calls)',
       'kind.bug': 'bug',
       'kind.risk': 'risk',
       'kind.tech-debt': 'tech debt',
@@ -222,6 +224,8 @@ window.__ModuleLoader__.load({
       'dash.ago.minutes': '{n} 分钟前',
       'dash.ago.hours': '{n} 小时前',
       'dash.ago.days': '{n} 天前',
+      'dash.workSince': '本会话：自上次记录以来 {turns} 轮、{tools} 次工具调用',
+      'dash.workNoRecord': '本会话：尚无记录（{turns} 轮、{tools} 次工具调用）',
       'kind.bug': '缺陷',
       'kind.risk': '风险',
       'kind.tech-debt': '技术债',
@@ -363,6 +367,8 @@ window.__ModuleLoader__.load({
       'dash.ago.minutes': '{n}分前',
       'dash.ago.hours': '{n}時間前',
       'dash.ago.days': '{n}日前',
+      'dash.workSince': 'このセッション: 最後の記録以降 {turns}ターン・{tools}ツール',
+      'dash.workNoRecord': 'このセッション: 記録なし（{turns}ターン・{tools}ツール）',
       'kind.bug': '不具合',
       'kind.risk': 'リスク',
       'kind.tech-debt': '技術的負債',
@@ -2582,13 +2588,29 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function CurrentTaskSection({ currentTask, remaining, unlinkedTasks, readState, t }) {
+    function CurrentTaskSection({ currentTask, remaining, unlinkedTasks, readState, work, t }) {
       const treeState =
         readState?.tree === 'graph' ? 'ready' : readState?.graph === 'error' ? 'error' : 'missing'
       const modelPresent = readState?.graph === 'ready' || readState?.graph === 'missing'
       const hasTask = currentTask !== null && currentTask !== undefined
       const tasks = Array.isArray(remaining) ? remaining : []
       const unlinked = typeof unlinkedTasks === 'number' ? unlinkedTasks : 0
+      // The record's age alone does not say whether the work moved on; the
+      // session's own counters do (D122). A just-written task shows no line.
+      const updated = typeof (currentTask?.updatedAt ?? currentTask?.createdAt) === 'string'
+      const workText = (() => {
+        if (work === null || typeof work !== 'object') return ''
+        const turns = Number.isFinite(work.turns) ? work.turns : 0
+        const tools = Number.isFinite(work.toolCalls) ? work.toolCalls : 0
+        if (work.since === 'task-write') {
+          const sinceTurns = Number.isFinite(work.turnsSince) ? work.turnsSince : 0
+          const sinceTools = Number.isFinite(work.toolCallsSince) ? work.toolCallsSince : 0
+          if (sinceTurns === 0 && sinceTools === 0) return ''
+          return phrase(t, 'dash.workSince', { turns: sinceTurns, tools: sinceTools })
+        }
+        if (turns === 0 && tools === 0) return ''
+        return phrase(t, 'dash.workNoRecord', { turns, tools })
+      })()
       const emptyText = (readyText) =>
         treeState === 'error'
           ? t('dash.readError')
@@ -2631,13 +2653,15 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { style: { ...styles.findingMeta, marginTop: '4px' } },
-                typeof (currentTask.updatedAt ?? currentTask.createdAt) === 'string'
+                updated
                   ? h(
                       'span',
                       null,
                       `${t('dash.updated')} ${formatAgo(currentTask.updatedAt ?? currentTask.createdAt, t)}`,
                     )
                   : null,
+                updated && workText !== '' ? h('span', { style: { margin: '0 6px' } }, '·') : null,
+                workText !== '' ? h('span', null, workText) : null,
               ),
             )
           : h(
@@ -2747,6 +2771,7 @@ window.__ModuleLoader__.load({
           remaining,
           unlinkedTasks: data.unlinkedTasks,
           readState,
+          work: data.work,
           t,
         }),
         h(PresentationSettings, {

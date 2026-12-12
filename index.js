@@ -556,7 +556,76 @@ function presentationMapOf(presentationState) {
   return map
 }
 
-function snapshot(root, modelOf, presentationState, presentationMode = 'on') {
+/**
+ * The session's work since the card's record (D122).
+ *
+ * The card exists for the human's metacognitive participation: the human has to
+ * see when the agent's commitment and the session's work have parted. The graph
+ * knows when the task was recorded; the session knows how much work happened
+ * since. Counting the turns and tool calls after the last `task/current` write
+ * makes the gap visible without asking the agent to admit it, and without
+ * rewriting the commitment itself.
+ *
+ * The count resets on the write's result, so the write call is not "work after
+ * the record". A refused write still resets it — the record's age (the card's
+ * "updated" line) stays the backstop for that case.
+ */
+function emptyWork() {
+  return { turns: 0, toolCalls: 0, pendingWrite: null, taskWrite: null }
+}
+
+function isCurrentTaskWrite(data) {
+  if (data === null || typeof data !== 'object' || data.name !== 'graph_write') return false
+  let args = data.arguments
+  if (typeof args === 'string') {
+    try {
+      args = JSON.parse(args)
+    } catch {
+      return false
+    }
+  }
+  if (args === null || typeof args !== 'object' || !Array.isArray(args.nodes)) return false
+  return args.nodes.some(
+    (node) => node !== null && typeof node === 'object' && node.id === 'task/current',
+  )
+}
+
+function advanceWork(work, event) {
+  const current = work ?? emptyWork()
+  if (event?.type === 'tool/call') {
+    if (!isCurrentTaskWrite(event.data)) return current
+    return { ...current, pendingWrite: event.data?.callId ?? null }
+  }
+  if (event?.type === 'tool/result') {
+    const toolCalls = current.toolCalls + 1
+    const callId = event.data?.message?.toolCallId
+    if (current.pendingWrite !== null && callId === current.pendingWrite) {
+      return {
+        ...current,
+        toolCalls,
+        pendingWrite: null,
+        taskWrite: { turns: current.turns, toolCalls },
+      }
+    }
+    return { ...current, toolCalls }
+  }
+  if (event?.type === 'turn/end') return { ...current, turns: current.turns + 1 }
+  return current
+}
+
+function workView(work) {
+  const current = work ?? emptyWork()
+  const write = current.taskWrite
+  return {
+    turns: current.turns,
+    toolCalls: current.toolCalls,
+    since: write === null ? 'session-start' : 'task-write',
+    turnsSince: current.turns - (write === null ? 0 : write.turns),
+    toolCallsSince: current.toolCalls - (write === null ? 0 : write.toolCalls),
+  }
+}
+
+function snapshot(root, modelOf, presentationState, presentationMode = 'on', work) {
   const generatedAt = new Date().toISOString()
   // The presentation is this session's own latest response artifact (D114).
   // It is folded from the session log, so there is no file to read and no
@@ -581,6 +650,7 @@ function snapshot(root, modelOf, presentationState, presentationMode = 'on') {
       presentation,
       presentations,
       presentationMode,
+      work: workView(work),
     }
   }
 
@@ -651,6 +721,7 @@ function snapshot(root, modelOf, presentationState, presentationMode = 'on') {
     presentation,
     presentations,
     presentationMode,
+    work: workView(work),
   }
 }
 
@@ -672,7 +743,7 @@ export async function apply(ctx, rawConfig) {
   registerPresentationCommand(ctx, directoryOf, modeCache)
   const definition = {
     key: 'dashboard',
-    stateVersion: 8,
+    stateVersion: 9,
     stateSchema: passthrough,
     init: (header, inheritedEventCount) => ({
       root:
@@ -685,18 +756,25 @@ export async function apply(ctx, rawConfig) {
       presentation: emptyPresentationState(
         typeof inheritedEventCount === 'number' ? inheritedEventCount : 0,
       ),
+      // The work counters start at this session's own events; the inherited
+      // cut keeps a fork from counting its parent's work (D122).
+      work: emptyWork(),
     }),
     // The ledgers change on tool results and turn boundaries, and the
     // presentation fold sees every event (a tool call is not a tool result).
     apply: (state, event) => {
       const folded = foldPresentation(state.presentation, event)
       const version = RELEVANT_EVENTS.has(event?.type) ? state.version + 1 : state.version
-      if (folded === state.presentation && version === state.version) return state
-      return { ...state, presentation: folded, version }
+      const work = advanceWork(state.work, event)
+      if (folded === state.presentation && version === state.version && work === state.work) {
+        return state
+      }
+      return { ...state, presentation: folded, version, work }
     },
     wire: {
       viewSchema: passthrough,
-      view: (state) => snapshot(state.root, modelOf, state.presentation, modeCache.get(state.root)),
+      view: (state) =>
+        snapshot(state.root, modelOf, state.presentation, modeCache.get(state.root), state.work),
     },
   }
   await ctx.sessionProjections.register(definition)
