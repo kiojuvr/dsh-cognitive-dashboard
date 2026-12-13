@@ -51,6 +51,8 @@ dsh plugin add @kioju/dsh-cognitive-dashboard
 
 The plugin is enabled when it is added; switch it on in **Plugins** if it is not.
 
+Requires DSH `0.3.0-rc.1` or newer (`engines.dsh: ^0.3.0-rc.1`).
+
 The tab draws its tree and recall block from the model plugin. Install that too, or the tab says the model is not in this profile and draws no tree:
 
 ```
